@@ -196,8 +196,8 @@ def record_run(started_at: str, finished_at: str | None, product_count: int,
 
 
 def list_products(search: str | None = None, only_promo: bool = False,
-                  only_performance: bool = False, sort: str = "title",
-                  page: int = 1, page_size: int = 100) -> dict[str, Any]:
+                  only_performance: bool = False, only_online: bool = False,
+                  sort: str = "title", page: int = 1, page_size: int = 100) -> dict[str, Any]:
     base = "FROM products WHERE 1=1"
     params: list[Any] = []
     if search:
@@ -207,6 +207,8 @@ def list_products(search: str | None = None, only_promo: bool = False,
         base += " AND on_promotion = 1"
     if only_performance:
         base += f" AND ({PERFORMANCE_SQL})"
+    if only_online:
+        base += " AND online_available = 1"
 
     sort_map = {
         "title": "title ASC",

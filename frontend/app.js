@@ -12,6 +12,7 @@ const state = {
   search: "",
   onlyPromo: false,
   onlyPerformance: false,
+  onlyOnline: false,
   sort: "title",
   page: 1,
   total: 0,
@@ -79,6 +80,9 @@ function applyFilters(products) {
   if (state.onlyPerformance) {
     out = out.filter(isPerformanceProduct);
   }
+  if (state.onlyOnline) {
+    out = out.filter((p) => p.online_available);
+  }
   const cmp = {
     title: (a, b) => (a.title || "").localeCompare(b.title || "", "pl"),
     "price-asc": (a, b) => (a.last_price ?? Infinity) - (b.last_price ?? Infinity),
@@ -113,6 +117,7 @@ async function getProducts() {
   if (state.search) params.set("search", state.search);
   if (state.onlyPromo) params.set("only_promo", "true");
   if (state.onlyPerformance) params.set("only_performance", "true");
+  if (state.onlyOnline) params.set("only_online", "true");
   params.set("sort", state.sort);
   params.set("page", String(state.page));
   params.set("page_size", String(PAGE_SIZE));
@@ -451,6 +456,10 @@ function init() {
   });
   $("#performanceOnly").addEventListener("change", (e) => {
     state.onlyPerformance = e.target.checked;
+    resetFilters();
+  });
+  $("#onlineOnly").addEventListener("change", (e) => {
+    state.onlyOnline = e.target.checked;
     resetFilters();
   });
   $("#sortSelect").addEventListener("change", (e) => {
