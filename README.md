@@ -39,7 +39,11 @@ frontend/
   app.js         # logika UI + wykresy historii cen (Chart.js)
 data/
   parkside.db    # generowana baza (poza gitem)
-run.py           # launcher
+public/          # wygenerowana wersja statyczna (build_static.py, poza gitem)
+deploy/
+  update.sh      # skrypt CRON dla dhosting.pl (scrape + build + publikacja)
+build_static.py  # eksport bazy -> statyczny katalog public/
+run.py           # launcher (serwer / scrape)
 ```
 
 ## Uruchomienie
@@ -88,6 +92,59 @@ Następnie otwórz **http://127.0.0.1:8000**.
 Wbudowany `APScheduler` ponawia scrape **co 12 godzin** (parametr
 `SCRAPE_INTERVAL_HOURS` w `backend/main.py`), dzięki czemu historia cen rośnie
 automatycznie, gdy serwer działa.
+
+## Wdrożenie na hosting współdzielony (dhosting.pl)
+
+Hosting współdzielony słabo nadaje się do serwowania długo działającego procesu
+FastAPI/ASGI. Dlatego do publikacji generujemy **wersję statyczną** strony
+(HTML + JS + jeden plik `data.json`) i odświeżamy dane przez **CRON**. Cała
+logika (wyszukiwanie, sortowanie, filtr promocji, wykresy) działa w przeglądarce
+— serwer Pythona jest potrzebny tylko do *aktualizacji* danych, nie do ich
+wyświetlania.
+
+```powershell
+# Lokalnie / na serwerze – wygeneruj katalog public/
+python build_static.py
+```
+
+Powstaje katalog `public/` z plikami: `index.html`, `styles.css`, `app.js`,
+`data.json` — gotowy do wgrania do katalogu domeny.
+
+### Kroki na dhosting.pl
+
+1. **Wgraj kod** (np. przez SSH/git) do katalogu domowego, np. `~/parkside`.
+2. **Zainstaluj zależności** (przez SSH):
+   ```bash
+   cd ~/parkside
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
+3. **Pierwsze pobranie + build**:
+   ```bash
+   .venv/bin/python run.py scrape
+   .venv/bin/python build_static.py
+   cp public/* ~/domains/TWOJADOMENA.pl/public_html/
+   ```
+   Strona jest już dostępna pod Twoją domeną.
+4. **Automatyczne odświeżanie (CRON)** — w `deploy/update.sh` ustaw `APP_DIR` i
+   `WEB_ROOT`, nadaj uprawnienia i dodaj zadanie w dPanelu:
+   ```bash
+   chmod 755 deploy/update.sh
+   ```
+   W dPanelu: **Usługi dodatkowe → Zadania CRON → Dodaj**, profil **BASH**,
+   wskaż `~/parkside/deploy/update.sh`, interwał np. raz dziennie. Skrypt sam
+   pobierze świeże dane, dopisze historię cen i opublikuje nowe `data.json`.
+
+> Baza `data/parkside.db` na serwerze przechowuje **całą historię cen** między
+> uruchomieniami crona — to ona sprawia, że wykresy z czasem się wypełniają.
+> Nie kasuj jej przy aktualizacjach kodu.
+
+### Uwaga o Pythonie na dhosting
+
+Jeśli `python3 -m venv` nie jest dostępne na Twoim planie, użyj instalacji do
+katalogu użytkownika: `pip install --user -r requirements.txt`, a w
+`deploy/update.sh` ustaw `PYTHON` na `python3`. Wymagany jest też aktywny dostęp
+SSH (włączany w dPanelu).
 
 ## Uwagi
 

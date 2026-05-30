@@ -1,3 +1,11 @@
+// The app runs in two modes:
+//  - API mode (default): talks to the FastAPI backend (/api/...).
+//  - Static mode: when window.STATIC_DATA_URL is set, it loads a single
+//    pre-generated JSON file and does all filtering/sorting in the browser.
+//    This is what gets deployed to plain shared hosting (e.g. dhosting.pl).
+const STATIC_URL = window.STATIC_DATA_URL || null;
+const IS_STATIC = !!STATIC_URL;
+
 const state = {
   search: "",
   onlyPromo: false,
@@ -7,6 +15,7 @@ const state = {
 
 let searchTimer = null;
 let priceChart = null;
+let staticData = null; // cached { stats, products } in static mode
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -30,29 +39,85 @@ function fmtDateShort(iso) {
   return d.toLocaleDateString("pl-PL", { day: "2-digit", month: "short", year: "2-digit" });
 }
 
-async function fetchStats() {
+// ---------- Data access layer ----------
+
+async function loadStatic() {
+  if (staticData) return staticData;
+  const r = await fetch(STATIC_URL, { cache: "no-cache" });
+  staticData = await r.json();
+  return staticData;
+}
+
+async function getStats() {
+  if (IS_STATIC) {
+    const data = await loadStatic();
+    return data.stats;
+  }
+  const r = await fetch("/api/stats");
+  return r.json();
+}
+
+function applyFilters(products) {
+  let out = products.slice();
+  if (state.search) {
+    const q = state.search.toLowerCase();
+    out = out.filter((p) => (p.title || "").toLowerCase().includes(q));
+  }
+  if (state.onlyPromo) {
+    out = out.filter((p) => p.on_promotion);
+  }
+  const cmp = {
+    title: (a, b) => (a.title || "").localeCompare(b.title || "", "pl"),
+    "price-asc": (a, b) => (a.last_price ?? Infinity) - (b.last_price ?? Infinity),
+    "price-desc": (a, b) => (b.last_price ?? -Infinity) - (a.last_price ?? -Infinity),
+    rating: (a, b) => (b.rating_average ?? -1) - (a.rating_average ?? -1),
+    newest: (a, b) => (b.first_seen || "").localeCompare(a.first_seen || ""),
+  };
+  out.sort(cmp[state.sort] || cmp.title);
+  return out;
+}
+
+async function getProducts() {
+  if (IS_STATIC) {
+    const data = await loadStatic();
+    return applyFilters(data.products);
+  }
+  const params = new URLSearchParams();
+  if (state.search) params.set("search", state.search);
+  if (state.onlyPromo) params.set("only_promo", "true");
+  params.set("sort", state.sort);
+  const r = await fetch("/api/products?" + params.toString());
+  return r.json();
+}
+
+async function getProduct(productId) {
+  if (IS_STATIC) {
+    const data = await loadStatic();
+    return data.products.find((p) => String(p.product_id) === String(productId)) || null;
+  }
+  const r = await fetch(`/api/products/${productId}`);
+  if (!r.ok) return null;
+  return r.json();
+}
+
+// ---------- Rendering ----------
+
+async function refreshStats() {
   try {
-    const r = await fetch("/api/stats");
-    const s = await r.json();
+    const s = await getStats();
     $("#statTotal").textContent = s.total_products ?? "—";
     $("#statPromo").textContent = s.promo_products ?? "—";
     $("#statAvg").textContent = s.avg_price ? fmtPrice(s.avg_price) : "—";
     $("#statPoints").textContent = s.history_points ?? "—";
-    $("#statUpdated").textContent =
-      s.last_run && s.last_run.finished_at ? fmtDate(s.last_run.finished_at) : "—";
+    const updated = s.last_run && s.last_run.finished_at ? s.last_run.finished_at : s.generated_at;
+    $("#statUpdated").textContent = updated ? fmtDate(updated) : "—";
   } catch (e) {
     console.error(e);
   }
 }
 
-async function fetchProducts() {
-  const params = new URLSearchParams();
-  if (state.search) params.set("search", state.search);
-  if (state.onlyPromo) params.set("only_promo", "true");
-  params.set("sort", state.sort);
-
-  const r = await fetch("/api/products?" + params.toString());
-  state.products = await r.json();
+async function refreshProducts() {
+  state.products = await getProducts();
   renderGrid();
 }
 
@@ -78,9 +143,7 @@ function renderGrid() {
         ? `<div class="card-rating">★ ${p.rating_average.toFixed(1)} <span class="dim">(${p.rating_count || 0})</span></div>`
         : "";
       const cat = (p.category || "").split("/").pop() || "";
-      const img = p.image
-        ? `<img src="${p.image}" alt="" loading="lazy" />`
-        : "";
+      const img = p.image ? `<img src="${p.image}" alt="" loading="lazy" />` : "";
       return `
       <article class="card" data-id="${p.product_id}">
         <div class="card-img">${img}</div>
@@ -109,13 +172,13 @@ async function openModal(productId) {
   body.innerHTML = `<p style="padding:40px;text-align:center;color:var(--text-dim)">Ładowanie…</p>`;
   modal.classList.remove("hidden");
 
-  const r = await fetch(`/api/products/${productId}`);
-  if (!r.ok) {
+  const p = await getProduct(productId);
+  if (!p) {
     body.innerHTML = `<p style="padding:40px;text-align:center">Nie znaleziono produktu.</p>`;
     return;
   }
-  const p = await r.json();
-  const last = p.history[p.history.length - 1] || {};
+  const history = p.history || [];
+  const last = history[history.length - 1] || {};
   const promo = !!p.on_promotion;
 
   const oldPriceHtml = last.old_price
@@ -156,7 +219,7 @@ async function openModal(productId) {
     <div class="chart-wrap">
       <h3>Historia ceny</h3>
       <p class="chart-hint">${
-        p.history.length > 1
+        history.length > 1
           ? "Cena rejestrowana przy każdej zmianie."
           : "Historia zacznie się budować przy kolejnych aktualizacjach danych."
       }</p>
@@ -174,16 +237,15 @@ function renderChart(p) {
   if (!ctx) return;
   if (priceChart) priceChart.destroy();
 
-  // Build a step-style series. Duplicate the last point to "today" so a flat
-  // line is visible even with a single data point.
-  const points = p.history.map((h) => ({ x: h.scraped_at, y: h.price }));
+  const history = p.history || [];
+  const points = history.map((h) => ({ x: h.scraped_at, y: h.price }));
   if (points.length === 1) {
     points.push({ x: new Date().toISOString(), y: points[0].y });
   }
 
   const labels = points.map((pt) => fmtDateShort(pt.x));
   const data = points.map((pt) => pt.y);
-  const promoFlags = p.history.map((h) => !!h.on_promotion);
+  const promoFlags = history.map((h) => !!h.on_promotion);
 
   priceChart = new Chart(ctx, {
     type: "line",
@@ -245,7 +307,6 @@ async function triggerRefresh() {
 
   await fetch("/api/refresh", { method: "POST" });
 
-  // Poll status until the scrape finishes.
   const poll = setInterval(async () => {
     const r = await fetch("/api/status");
     const s = await r.json();
@@ -254,8 +315,8 @@ async function triggerRefresh() {
       btn.disabled = false;
       btn.classList.remove("spinning");
       hideBanner();
-      await fetchStats();
-      await fetchProducts();
+      await refreshStats();
+      await refreshProducts();
     }
   }, 3000);
 }
@@ -276,45 +337,51 @@ function showSkeletons() {
 }
 
 function init() {
-  // Search (debounced)
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(searchTimer);
     state.search = e.target.value.trim();
-    searchTimer = setTimeout(fetchProducts, 250);
+    searchTimer = setTimeout(refreshProducts, 250);
   });
   $("#promoOnly").addEventListener("change", (e) => {
     state.onlyPromo = e.target.checked;
-    fetchProducts();
+    refreshProducts();
   });
   $("#sortSelect").addEventListener("change", (e) => {
     state.sort = e.target.value;
-    fetchProducts();
+    refreshProducts();
   });
-  $("#refreshBtn").addEventListener("click", triggerRefresh);
   $("#modalClose").addEventListener("click", closeModal);
   $(".modal-backdrop").addEventListener("click", closeModal);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeModal();
   });
 
-  showSkeletons();
-  fetchStats();
-  fetchProducts();
+  const refreshBtn = $("#refreshBtn");
+  if (IS_STATIC) {
+    // No live backend to refresh against — hide the button.
+    if (refreshBtn) refreshBtn.style.display = "none";
+  } else {
+    if (refreshBtn) refreshBtn.addEventListener("click", triggerRefresh);
+  }
 
-  // If the DB is still being populated on first launch, keep polling.
-  const bootPoll = setInterval(async () => {
-    const r = await fetch("/api/stats");
-    const s = await r.json();
-    if (s.total_products > 0) {
-      clearInterval(bootPoll);
-      fetchStats();
-      fetchProducts();
-    } else {
-      showBanner("Trwa pierwsze pobieranie produktów Parkside z lidl.pl…");
-    }
-  }, 4000);
-  // Stop boot polling after 2 minutes regardless.
-  setTimeout(() => clearInterval(bootPoll), 120000);
+  showSkeletons();
+  refreshStats();
+  refreshProducts();
+
+  if (!IS_STATIC) {
+    // First launch may still be populating the DB; keep polling briefly.
+    const bootPoll = setInterval(async () => {
+      const s = await getStats();
+      if (s.total_products > 0) {
+        clearInterval(bootPoll);
+        refreshStats();
+        refreshProducts();
+      } else {
+        showBanner("Trwa pierwsze pobieranie produktów Parkside z lidl.pl…");
+      }
+    }, 4000);
+    setTimeout(() => clearInterval(bootPoll), 120000);
+  }
 }
 
 init();
