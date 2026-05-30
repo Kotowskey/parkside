@@ -4,13 +4,30 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Parkside Tracker — produkty z lidl.pl</title>
+
+  <!-- Google tag (gtag.js) + Consent Mode v2 -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-1WRLBNE70H"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    // Domyślnie analityka zablokowana — do czasu zgody (zarządza nią CookieConsent).
+    gtag('consent', 'default', {
+      'ad_storage': 'denied',
+      'ad_user_data': 'denied',
+      'ad_personalization': 'denied',
+      'analytics_storage': 'denied'
+    });
+    gtag('js', new Date());
+    gtag('config', 'G-1WRLBNE70H');
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orestbida/cookieconsent@3.1.0/dist/cookieconsent.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
-<body>
+<body class="cc--darkmode">
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -73,7 +90,143 @@
   <footer class="footer">
     <p>Dane pobierane z publicznego API wyszukiwarki <a href="https://www.lidl.pl/q/search?q=parkside" target="_blank" rel="noopener">lidl.pl</a>.
     Projekt niekomercyjny / edukacyjny — niezwiązany z Lidl ani Parkside.</p>
+    <p class="footer-links">
+      <a href="#" id="privacyLink">Polityka prywatności</a>
+      <span class="footer-sep">·</span>
+      <a href="#" id="cookieSettingsLink">Ustawienia cookies</a>
+    </p>
   </footer>
+
+  <!-- Privacy policy modal -->
+  <div id="privacyModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-privacy></div>
+    <div class="modal-card">
+      <button class="modal-close" id="privacyClose">×</button>
+      <div class="modal-body privacy">
+        <h2>Polityka prywatności</h2>
+        <p class="privacy-updated">Ostatnia aktualizacja: 30.05.2026</p>
+
+        <h3>1. Administrator</h3>
+        <p>Niniejsza strona („Parkside Tracker") jest niekomercyjnym projektem
+        edukacyjnym, niezwiązanym z Lidl ani Parkside. W sprawach prywatności
+        możesz pisać na adres: <a href="mailto:lukasz@t.pl">lukasz@t.pl</a>.</p>
+
+        <h3>2. Jakie dane zbieramy</h3>
+        <p>Sama strona nie wymaga logowania ani podawania danych osobowych.
+        Korzystamy z narzędzia <strong>Google Analytics 4</strong>, które — wyłącznie
+        po wyrażeniu przez Ciebie zgody — zbiera anonimowe dane statystyczne, takie jak:
+        odwiedzane podstrony, przybliżona lokalizacja (kraj/miasto), typ urządzenia
+        i przeglądarki oraz źródło wejścia na stronę.</p>
+
+        <h3>3. Pliki cookie</h3>
+        <p>Pliki cookie niezbędne do działania strony są używane zawsze. Analityczne
+        pliki cookie (Google Analytics) włączane są <strong>tylko za Twoją zgodą</strong>,
+        wyrażoną w oknie zgody. Swój wybór możesz w każdej chwili zmienić, klikając
+        <a href="#" id="privacyOpenSettings">„Ustawienia cookies"</a>.</p>
+
+        <h3>4. Cel i podstawa przetwarzania</h3>
+        <p>Dane analityczne przetwarzamy w celu zrozumienia, jak użytkownicy korzystają
+        ze strony, i jej ulepszania. Podstawą jest Twoja dobrowolna zgoda
+        (art. 6 ust. 1 lit. a RODO), którą możesz w każdej chwili wycofać.</p>
+
+        <h3>5. Odbiorcy danych</h3>
+        <p>Dane analityczne przetwarzane są przez Google (Google Ireland Ltd.) jako
+        dostawcę usługi Google Analytics. Szczegóły: 
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">polityka prywatności Google</a>.</p>
+
+        <h3>6. Twoje prawa</h3>
+        <p>Masz prawo do wglądu, sprostowania i usunięcia swoich danych, ograniczenia
+        przetwarzania, wniesienia sprzeciwu oraz wycofania zgody w dowolnym momencie.
+        Przysługuje Ci też prawo wniesienia skargi do Prezesa Urzędu Ochrony Danych
+        Osobowych (UODO).</p>
+
+        <h3>7. Zmiany</h3>
+        <p>Polityka może być aktualizowana. Aktualna wersja jest zawsze dostępna na tej stronie.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zgoda na cookies (vanilla-cookieconsent) -->
+  <script src="https://cdn.jsdelivr.net/gh/orestbida/cookieconsent@3.1.0/dist/cookieconsent.umd.js"></script>
+  <script>
+    function syncConsentMode() {
+      var granted = CookieConsent.acceptedCategory('analytics');
+      gtag('consent', 'update', {
+        'analytics_storage': granted ? 'granted' : 'denied'
+      });
+    }
+
+    CookieConsent.run({
+      guiOptions: {
+        consentModal: { layout: 'box', position: 'bottom right' },
+        preferencesModal: { layout: 'box' }
+      },
+      categories: {
+        necessary: { enabled: true, readOnly: true },
+        analytics: {}
+      },
+      onConsent: syncConsentMode,
+      onChange: syncConsentMode,
+      language: {
+        default: 'pl',
+        translations: {
+          pl: {
+            consentModal: {
+              title: 'Używamy cookies 🍪',
+              description: 'Korzystamy z Google Analytics, aby zliczać odwiedziny i ulepszać stronę. Analityczne pliki cookie włączamy tylko za Twoją zgodą.',
+              acceptAllBtn: 'Akceptuję wszystkie',
+              acceptNecessaryBtn: 'Odrzuć',
+              showPreferencesBtn: 'Ustawienia'
+            },
+            preferencesModal: {
+              title: 'Ustawienia prywatności',
+              acceptAllBtn: 'Akceptuję wszystkie',
+              acceptNecessaryBtn: 'Odrzuć wszystkie',
+              savePreferencesBtn: 'Zapisz wybór',
+              closeIconLabel: 'Zamknij',
+              sections: [
+                {
+                  title: 'Niezbędne',
+                  description: 'Wymagane do prawidłowego działania strony. Nie można ich wyłączyć.',
+                  linkedCategory: 'necessary'
+                },
+                {
+                  title: 'Analityczne',
+                  description: 'Pomagają zrozumieć, jak korzystasz ze strony (Google Analytics).',
+                  linkedCategory: 'analytics'
+                }
+              ]
+            }
+          }
+        }
+      }
+    });
+  </script>
+
+  <script>
+    (function () {
+      var modal = document.getElementById('privacyModal');
+      function openPrivacy(e) { if (e) e.preventDefault(); modal.classList.remove('hidden'); }
+      function closePrivacy() { modal.classList.add('hidden'); }
+
+      document.getElementById('privacyLink').addEventListener('click', openPrivacy);
+      document.getElementById('privacyClose').addEventListener('click', closePrivacy);
+      modal.querySelector('[data-close-privacy]').addEventListener('click', closePrivacy);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) closePrivacy();
+      });
+
+      function openCookieSettings(e) {
+        if (e) e.preventDefault();
+        if (window.CookieConsent) CookieConsent.showPreferences();
+      }
+      document.getElementById('cookieSettingsLink').addEventListener('click', openCookieSettings);
+      document.getElementById('privacyOpenSettings').addEventListener('click', function (e) {
+        closePrivacy();
+        openCookieSettings(e);
+      });
+    })();
+  </script>
 
   <script src="/static/app.js"></script>
 </body>
