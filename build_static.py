@@ -29,7 +29,14 @@ def build_data() -> dict:
     """Collect everything the static frontend needs into one JSON-able dict."""
     database.init_db()
     stats = database.get_stats()
-    products = database.list_products()
+    products: list[dict] = []
+    page = 1
+    while True:
+        batch = database.list_products(page=page, page_size=100)
+        products.extend(batch["items"])
+        if page >= batch["total_pages"]:
+            break
+        page += 1
 
     full = []
     for prod in products:

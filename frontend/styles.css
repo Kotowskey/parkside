@@ -164,6 +164,56 @@ a { color: var(--teal-bright); }
   margin-bottom: 20px; font-size: 14px;
 }
 
+/* ---------- Pagination ---------- */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 28px 0 8px;
+  flex-wrap: wrap;
+}
+.page-btn,
+.page-num {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.page-btn:hover:not(:disabled),
+.page-num:hover:not(.active) {
+  border-color: var(--teal);
+  background: var(--card);
+}
+.page-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.page-numbers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.page-num {
+  min-width: 40px;
+  padding: 10px 12px;
+}
+.page-num.active {
+  background: linear-gradient(135deg, var(--teal), var(--teal-bright));
+  color: #04201d;
+  border-color: transparent;
+}
+.page-ellipsis {
+  color: var(--text-dim);
+  padding: 0 4px;
+  user-select: none;
+}
+
 /* ---------- Grid ---------- */
 .grid {
   display: grid;

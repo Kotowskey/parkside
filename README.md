@@ -81,7 +81,7 @@ Następnie otwórz **http://127.0.0.1:8000**.
 
 | Endpoint | Opis |
 |----------|------|
-| `GET /api/products` | Lista produktów (`?search=`, `?only_promo=true`, `?sort=`) |
+| `GET /api/products` | Lista produktów (`?search=`, `?only_promo=true`, `?sort=`, `?page=`, `?page_size=` max 100) |
 | `GET /api/products/{id}` | Szczegóły produktu + historia cen |
 | `GET /api/stats` | Statystyki zbiorcze |
 | `POST /api/refresh` | Uruchomienie scrape w tle |

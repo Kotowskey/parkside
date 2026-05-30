@@ -161,14 +161,15 @@ def record_run(started_at: str, finished_at: str | None, product_count: int,
 
 
 def list_products(search: str | None = None, only_promo: bool = False,
-                  sort: str = "title") -> list[dict[str, Any]]:
-    query = "SELECT * FROM products WHERE 1=1"
+                  sort: str = "title", page: int = 1,
+                  page_size: int = 100) -> dict[str, Any]:
+    base = "FROM products WHERE 1=1"
     params: list[Any] = []
     if search:
-        query += " AND title LIKE ?"
+        base += " AND title LIKE ?"
         params.append(f"%{search}%")
     if only_promo:
-        query += " AND on_promotion = 1"
+        base += " AND on_promotion = 1"
 
     sort_map = {
         "title": "title ASC",
@@ -177,11 +178,26 @@ def list_products(search: str | None = None, only_promo: bool = False,
         "rating": "rating_average DESC",
         "newest": "first_seen DESC",
     }
-    query += " ORDER BY " + sort_map.get(sort, "title ASC")
+    order = sort_map.get(sort, "title ASC")
+    page = max(1, page)
+    page_size = min(max(1, page_size), 100)
 
     with get_connection() as conn:
-        rows = conn.execute(query, params).fetchall()
-        return [dict(r) for r in rows]
+        total = conn.execute(f"SELECT COUNT(*) AS c {base}", params).fetchone()["c"]
+        total_pages = max(1, (total + page_size - 1) // page_size) if total else 1
+        page = min(page, total_pages)
+        offset = (page - 1) * page_size
+        rows = conn.execute(
+            f"SELECT * {base} ORDER BY {order} LIMIT ? OFFSET ?",
+            [*params, page_size, offset],
+        ).fetchall()
+        return {
+            "items": [dict(r) for r in rows],
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": total_pages,
+        }
 
 
 def get_product(product_id: str) -> dict[str, Any] | None:

@@ -68,8 +68,16 @@ def api_products(
     search: str | None = Query(None),
     only_promo: bool = Query(False),
     sort: str = Query("title"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(100, ge=1, le=100),
 ):
-    return database.list_products(search=search, only_promo=only_promo, sort=sort)
+    return database.list_products(
+        search=search,
+        only_promo=only_promo,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @app.get("/api/products/{product_id}")

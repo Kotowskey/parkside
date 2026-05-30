@@ -6,10 +6,15 @@
 const STATIC_URL = window.STATIC_DATA_URL || null;
 const IS_STATIC = !!STATIC_URL;
 
+const PAGE_SIZE = 100;
+
 const state = {
   search: "",
   onlyPromo: false,
   sort: "title",
+  page: 1,
+  total: 0,
+  totalPages: 1,
   products: [],
 };
 
@@ -77,15 +82,31 @@ function applyFilters(products) {
   return out;
 }
 
+function paginateProducts(products, page) {
+  const total = products.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * PAGE_SIZE;
+  return {
+    items: products.slice(start, start + PAGE_SIZE),
+    total,
+    page: safePage,
+    page_size: PAGE_SIZE,
+    total_pages: totalPages,
+  };
+}
+
 async function getProducts() {
   if (IS_STATIC) {
     const data = await loadStatic();
-    return applyFilters(data.products);
+    return paginateProducts(applyFilters(data.products), state.page);
   }
   const params = new URLSearchParams();
   if (state.search) params.set("search", state.search);
   if (state.onlyPromo) params.set("only_promo", "true");
   params.set("sort", state.sort);
+  params.set("page", String(state.page));
+  params.set("page_size", String(PAGE_SIZE));
   const r = await fetch("/api/products?" + params.toString());
   return r.json();
 }
@@ -117,16 +138,84 @@ async function refreshStats() {
 }
 
 async function refreshProducts() {
-  state.products = await getProducts();
+  const data = await getProducts();
+  state.products = data.items;
+  state.total = data.total;
+  state.totalPages = data.total_pages;
+  state.page = data.page;
   renderGrid();
+  renderPagination();
+}
+
+function renderPagination() {
+  const nav = $("#pagination");
+  if (!nav) return;
+
+  if (state.totalPages <= 1) {
+    nav.classList.add("hidden");
+    nav.innerHTML = "";
+    return;
+  }
+  nav.classList.remove("hidden");
+
+  const pages = buildPageNumbers(state.page, state.totalPages);
+  nav.innerHTML = `
+    <button type="button" class="page-btn" data-page="${state.page - 1}" ${
+      state.page <= 1 ? "disabled" : ""
+    }>← Poprzednia</button>
+    <div class="page-numbers">${pages
+      .map((p) =>
+        p === "…"
+          ? `<span class="page-ellipsis">…</span>`
+          : `<button type="button" class="page-num${p === state.page ? " active" : ""}" data-page="${p}">${p}</button>`
+      )
+      .join("")}</div>
+    <button type="button" class="page-btn" data-page="${state.page + 1}" ${
+      state.page >= state.totalPages ? "disabled" : ""
+    }>Następna →</button>`;
+
+  nav.querySelectorAll("[data-page]").forEach((btn) => {
+    btn.addEventListener("click", () => goToPage(Number(btn.dataset.page)));
+  });
+}
+
+function buildPageNumbers(current, total) {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  if (current > 3) pages.push("…");
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (current < total - 2) pages.push("…");
+  pages.push(total);
+  return pages;
+}
+
+function goToPage(page) {
+  if (page < 1 || page > state.totalPages || page === state.page) return;
+  state.page = page;
+  refreshProducts().then(() => {
+    $(".controls")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+function resetFilters() {
+  state.page = 1;
+  refreshProducts();
 }
 
 function renderGrid() {
   const grid = $("#grid");
   const empty = $("#emptyState");
   const count = $("#resultCount");
-
-  count.textContent = `${state.products.length} produktów`;
+  const from = state.total ? (state.page - 1) * PAGE_SIZE + 1 : 0;
+  const to = Math.min(state.page * PAGE_SIZE, state.total);
+  count.textContent =
+    state.total > PAGE_SIZE
+      ? `${from}–${to} z ${state.total} produktów`
+      : `${state.total} produktów`;
 
   if (!state.products.length) {
     grid.innerHTML = "";
@@ -340,15 +429,15 @@ function init() {
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(searchTimer);
     state.search = e.target.value.trim();
-    searchTimer = setTimeout(refreshProducts, 250);
+    searchTimer = setTimeout(resetFilters, 250);
   });
   $("#promoOnly").addEventListener("change", (e) => {
     state.onlyPromo = e.target.checked;
-    refreshProducts();
+    resetFilters();
   });
   $("#sortSelect").addEventListener("change", (e) => {
     state.sort = e.target.value;
-    refreshProducts();
+    resetFilters();
   });
   $("#modalClose").addEventListener("click", closeModal);
   $(".modal-backdrop").addEventListener("click", closeModal);
