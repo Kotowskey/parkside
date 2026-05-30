@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parkside Tracker — produkty z lidl.pl</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">P</span>
+        <div>
+          <h1>Parkside <span>Tracker</span></h1>
+          <p class="brand-sub">Wszystkie produkty Parkside z lidl.pl — historia cen i promocje</p>
+        </div>
+      </div>
+      <button id="refreshBtn" class="btn-refresh" title="Pobierz najnowsze dane z lidl.pl">
+        <span class="refresh-icon">⟳</span> Odśwież dane
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stats" id="stats">
+      <div class="stat-card"><span class="stat-value" id="statTotal">—</span><span class="stat-label">Produkty</span></div>
+      <div class="stat-card promo"><span class="stat-value" id="statPromo">—</span><span class="stat-label">Na promocji</span></div>
+      <div class="stat-card"><span class="stat-value" id="statAvg">—</span><span class="stat-label">Średnia cena</span></div>
+      <div class="stat-card"><span class="stat-value" id="statPoints">—</span><span class="stat-label">Punkty historii cen</span></div>
+      <div class="stat-card wide"><span class="stat-value small" id="statUpdated">—</span><span class="stat-label">Ostatnia aktualizacja</span></div>
+    </section>
+
+    <section class="controls">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="search" id="searchInput" placeholder="Szukaj produktu Parkside…" autocomplete="off" />
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="promoOnly" />
+        <span class="toggle-track"></span>
+        <span>Tylko promocje</span>
+      </label>
+      <select id="sortSelect" class="select">
+        <option value="title">Nazwa A–Z</option>
+        <option value="price-asc">Cena rosnąco</option>
+        <option value="price-desc">Cena malejąco</option>
+        <option value="rating">Najlepiej oceniane</option>
+        <option value="newest">Najnowsze</option>
+      </select>
+      <span class="result-count" id="resultCount"></span>
+    </section>
+
+    <div id="banner" class="banner hidden"></div>
+
+    <section id="grid" class="grid"></section>
+    <div id="emptyState" class="empty hidden">Brak produktów do wyświetlenia.</div>
+  </main>
+
+  <!-- Detail modal -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <button class="modal-close" id="modalClose">×</button>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Dane pobierane z publicznego API wyszukiwarki <a href="https://www.lidl.pl/q/search?q=parkside" target="_blank" rel="noopener">lidl.pl</a>.
+    Projekt niekomercyjny / edukacyjny — niezwiązany z Lidl ani Parkside.</p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
