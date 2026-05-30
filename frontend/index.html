@@ -47,8 +47,8 @@
     <section class="stats" id="stats">
       <div class="stat-card"><span class="stat-value" id="statTotal">—</span><span class="stat-label">Produkty</span></div>
       <div class="stat-card promo"><span class="stat-value" id="statPromo">—</span><span class="stat-label">Na promocji</span></div>
-      <div class="stat-card"><span class="stat-value" id="statAvg">—</span><span class="stat-label">Średnia cena</span></div>
-      <div class="stat-card"><span class="stat-value" id="statPoints">—</span><span class="stat-label">Punkty historii cen</span></div>
+      <div class="stat-card"><span class="stat-value" id="statParkside">—</span><span class="stat-label">Parkside</span></div>
+      <div class="stat-card performance"><span class="stat-value" id="statPerformance">—</span><span class="stat-label">Parkside Performance</span></div>
       <div class="stat-card wide"><span class="stat-value small" id="statUpdated">—</span><span class="stat-label">Ostatnia aktualizacja</span></div>
     </section>
 
@@ -61,6 +61,11 @@
         <input type="checkbox" id="promoOnly" />
         <span class="toggle-track"></span>
         <span>Tylko promocje</span>
+      </label>
+      <label class="toggle performance">
+        <input type="checkbox" id="performanceOnly" />
+        <span class="toggle-track"></span>
+        <span>Tylko Performance</span>
       </label>
       <select id="sortSelect" class="select">
         <option value="title">Nazwa A–Z</option>

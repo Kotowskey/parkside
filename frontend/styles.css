@@ -100,6 +100,7 @@ a { color: var(--teal-bright); }
 .stat-value { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
 .stat-value.small { font-size: 15px; font-weight: 600; }
 .stat-card.promo .stat-value { color: var(--promo); }
+.stat-card.performance .stat-value { color: var(--teal-bright); }
 .stat-label { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .6px; }
 
 /* ---------- Controls ---------- */
@@ -151,6 +152,7 @@ a { color: var(--teal-bright); }
   background: #fff; transition: transform .2s;
 }
 .toggle input:checked + .toggle-track { background: var(--promo); }
+.toggle.performance input:checked + .toggle-track { background: var(--teal); }
 .toggle input:checked + .toggle-track::after { transform: translateX(18px); }
 
 .result-count { color: var(--text-dim); font-size: 13px; margin-left: auto; }
@@ -261,6 +263,7 @@ a { color: var(--teal-bright); }
 .card-rating { font-size: 12px; color: var(--accent); }
 .card-rating .dim { color: var(--text-dim); }
 .card-price-row { margin-top: auto; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.price-old { font-size: 14px; color: var(--text-dim); text-decoration: line-through; }
 .price-now { font-size: 19px; font-weight: 800; }
 .price-now.promo { color: var(--promo); }
 .price-old { font-size: 13px; color: var(--text-dim); text-decoration: line-through; }

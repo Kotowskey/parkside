@@ -73,7 +73,7 @@ Następnie otwórz **http://127.0.0.1:8000**.
   „tylko promocje".
 - Szczegóły produktu z **wykresem historii ceny**, ceną min/max oraz linkiem
   do strony produktu na lidl.pl.
-- Pasek statystyk (liczba produktów, promocje, średnia cena, ostatnia
+- Pasek statystyk (liczba produktów, promocje, Parkside / Performance, ostatnia
   aktualizacja).
 - Przycisk **„Odśwież dane"** uruchamiający scrape na żądanie.
 
@@ -81,7 +81,7 @@ Następnie otwórz **http://127.0.0.1:8000**.
 
 | Endpoint | Opis |
 |----------|------|
-| `GET /api/products` | Lista produktów (`?search=`, `?only_promo=true`, `?sort=`, `?page=`, `?page_size=` max 100) |
+| `GET /api/products` | Lista produktów (`?search=`, `?only_promo=true`, `?only_performance=true`, `?sort=`, `?page=`, `?page_size=` max 100) |
 | `GET /api/products/{id}` | Szczegóły produktu + historia cen |
 | `GET /api/stats` | Statystyki zbiorcze |
 | `POST /api/refresh` | Uruchomienie scrape w tle |

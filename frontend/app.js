@@ -11,6 +11,7 @@ const PAGE_SIZE = 100;
 const state = {
   search: "",
   onlyPromo: false,
+  onlyPerformance: false,
   sort: "title",
   page: 1,
   total: 0,
@@ -62,6 +63,10 @@ async function getStats() {
   return r.json();
 }
 
+function isPerformanceProduct(p) {
+  return p.brand_id === "PARP" || (p.brand || "").toUpperCase().includes("PERFORMANCE");
+}
+
 function applyFilters(products) {
   let out = products.slice();
   if (state.search) {
@@ -70,6 +75,9 @@ function applyFilters(products) {
   }
   if (state.onlyPromo) {
     out = out.filter((p) => p.on_promotion);
+  }
+  if (state.onlyPerformance) {
+    out = out.filter(isPerformanceProduct);
   }
   const cmp = {
     title: (a, b) => (a.title || "").localeCompare(b.title || "", "pl"),
@@ -104,6 +112,7 @@ async function getProducts() {
   const params = new URLSearchParams();
   if (state.search) params.set("search", state.search);
   if (state.onlyPromo) params.set("only_promo", "true");
+  if (state.onlyPerformance) params.set("only_performance", "true");
   params.set("sort", state.sort);
   params.set("page", String(state.page));
   params.set("page_size", String(PAGE_SIZE));
@@ -128,8 +137,8 @@ async function refreshStats() {
     const s = await getStats();
     $("#statTotal").textContent = s.total_products ?? "—";
     $("#statPromo").textContent = s.promo_products ?? "—";
-    $("#statAvg").textContent = s.avg_price ? fmtPrice(s.avg_price) : "—";
-    $("#statPoints").textContent = s.history_points ?? "—";
+    $("#statParkside").textContent = s.parkside_products ?? "—";
+    $("#statPerformance").textContent = s.performance_products ?? "—";
     const updated = s.last_run && s.last_run.finished_at ? s.last_run.finished_at : s.generated_at;
     $("#statUpdated").textContent = updated ? fmtDate(updated) : "—";
   } catch (e) {
@@ -233,6 +242,10 @@ function renderGrid() {
         : "";
       const cat = (p.category || "").split("/").pop() || "";
       const img = p.image ? `<img src="${p.image}" alt="" loading="lazy" />` : "";
+      const oldPriceHtml =
+        promo && p.last_old_price
+          ? `<span class="price-old">${fmtPrice(p.last_old_price, p.currency)}</span>`
+          : "";
       return `
       <article class="card" data-id="${p.product_id}">
         <div class="card-img">${img}</div>
@@ -243,6 +256,7 @@ function renderGrid() {
           <div class="card-title">${p.title}</div>
           ${rating}
           <div class="card-price-row">
+            ${oldPriceHtml}
             <span class="price-now ${promo ? "promo" : ""}">${fmtPrice(p.last_price, p.currency)}</span>
           </div>
         </div>
@@ -433,6 +447,10 @@ function init() {
   });
   $("#promoOnly").addEventListener("change", (e) => {
     state.onlyPromo = e.target.checked;
+    resetFilters();
+  });
+  $("#performanceOnly").addEventListener("change", (e) => {
+    state.onlyPerformance = e.target.checked;
     resetFilters();
   });
   $("#sortSelect").addEventListener("change", (e) => {

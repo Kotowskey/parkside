@@ -13,6 +13,8 @@ from .scraper import ScrapedProduct
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DB_PATH = DATA_DIR / "parkside.db"
 
+PERFORMANCE_SQL = "brand_id = 'PARP' OR UPPER(brand) LIKE '%PERFORMANCE%'"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products (
     product_id      TEXT PRIMARY KEY,
@@ -27,6 +29,8 @@ CREATE TABLE IF NOT EXISTS products (
     last_seen       TEXT NOT NULL,
     last_price      REAL,
     on_promotion    INTEGER DEFAULT 0,
+    last_old_price  REAL,
+    last_discount_percent INTEGER,
     online_available INTEGER DEFAULT 1,
     rating_average  REAL,
     rating_count    INTEGER
@@ -78,6 +82,30 @@ def get_connection():
 def init_db() -> None:
     with get_connection() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(products)")}
+    if "last_old_price" not in cols:
+        conn.execute("ALTER TABLE products ADD COLUMN last_old_price REAL")
+    if "last_discount_percent" not in cols:
+        conn.execute("ALTER TABLE products ADD COLUMN last_discount_percent INTEGER")
+    conn.execute(
+        """UPDATE products SET
+             last_old_price = (
+               SELECT old_price FROM price_history h
+               WHERE h.product_id = products.product_id
+               ORDER BY h.scraped_at DESC, h.id DESC LIMIT 1
+             ),
+             last_discount_percent = (
+               SELECT discount_percent FROM price_history h
+               WHERE h.product_id = products.product_id
+               ORDER BY h.scraped_at DESC, h.id DESC LIMIT 1
+             )
+           WHERE on_promotion = 1
+             AND (last_old_price IS NULL OR last_discount_percent IS NULL)"""
+    )
 
 
 def _price_changed(conn: sqlite3.Connection, product_id: str, price: float | None,
@@ -111,15 +139,20 @@ def save_products(products: Iterable[ScrapedProduct]) -> dict[str, int]:
                 (p.product_id,),
             ).fetchone()
 
+            promo_old_price = p.old_price if p.on_promotion else None
+            promo_discount = p.discount_percent if p.on_promotion else None
+
             if existing is None:
                 conn.execute(
                     """INSERT INTO products
                        (product_id, title, brand, brand_id, category, url, image,
                         currency, first_seen, last_seen, last_price, on_promotion,
+                        last_old_price, last_discount_percent,
                         online_available, rating_average, rating_count)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (p.product_id, p.title, p.brand, p.brand_id, p.category, p.url,
                      p.image, p.currency, now, now, p.price, int(p.on_promotion),
+                     promo_old_price, promo_discount,
                      int(p.online_available), p.rating_average, p.rating_count),
                 )
             else:
@@ -127,10 +160,12 @@ def save_products(products: Iterable[ScrapedProduct]) -> dict[str, int]:
                     """UPDATE products SET
                         title=?, brand=?, brand_id=?, category=?, url=?, image=?,
                         currency=?, last_seen=?, last_price=?, on_promotion=?,
+                        last_old_price=?, last_discount_percent=?,
                         online_available=?, rating_average=?, rating_count=?
                        WHERE product_id=?""",
                     (p.title, p.brand, p.brand_id, p.category, p.url, p.image,
                      p.currency, now, p.price, int(p.on_promotion),
+                     promo_old_price, promo_discount,
                      int(p.online_available), p.rating_average, p.rating_count,
                      p.product_id),
                 )
@@ -161,8 +196,8 @@ def record_run(started_at: str, finished_at: str | None, product_count: int,
 
 
 def list_products(search: str | None = None, only_promo: bool = False,
-                  sort: str = "title", page: int = 1,
-                  page_size: int = 100) -> dict[str, Any]:
+                  only_performance: bool = False, sort: str = "title",
+                  page: int = 1, page_size: int = 100) -> dict[str, Any]:
     base = "FROM products WHERE 1=1"
     params: list[Any] = []
     if search:
@@ -170,6 +205,8 @@ def list_products(search: str | None = None, only_promo: bool = False,
         params.append(f"%{search}%")
     if only_promo:
         base += " AND on_promotion = 1"
+    if only_performance:
+        base += f" AND ({PERFORMANCE_SQL})"
 
     sort_map = {
         "title": "title ASC",
@@ -234,19 +271,17 @@ def get_stats() -> dict[str, Any]:
         promo = conn.execute(
             "SELECT COUNT(*) AS c FROM products WHERE on_promotion = 1"
         ).fetchone()["c"]
-        avg_price = conn.execute(
-            "SELECT AVG(last_price) AS a FROM products WHERE last_price IS NOT NULL"
-        ).fetchone()["a"]
+        performance = conn.execute(
+            f"SELECT COUNT(*) AS c FROM products WHERE {PERFORMANCE_SQL}"
+        ).fetchone()["c"]
+        parkside = total - performance
         last_run = conn.execute(
             "SELECT * FROM scrape_runs ORDER BY id DESC LIMIT 1"
         ).fetchone()
-        history_points = conn.execute(
-            "SELECT COUNT(*) AS c FROM price_history"
-        ).fetchone()["c"]
         return {
             "total_products": total,
             "promo_products": promo,
-            "avg_price": round(avg_price, 2) if avg_price else None,
-            "history_points": history_points,
+            "parkside_products": parkside,
+            "performance_products": performance,
             "last_run": dict(last_run) if last_run else None,
         }

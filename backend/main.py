@@ -67,6 +67,7 @@ def api_stats():
 def api_products(
     search: str | None = Query(None),
     only_promo: bool = Query(False),
+    only_performance: bool = Query(False),
     sort: str = Query("title"),
     page: int = Query(1, ge=1),
     page_size: int = Query(100, ge=1, le=100),
@@ -74,6 +75,7 @@ def api_products(
     return database.list_products(
         search=search,
         only_promo=only_promo,
+        only_performance=only_performance,
         sort=sort,
         page=page,
         page_size=page_size,
