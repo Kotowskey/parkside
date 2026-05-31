@@ -55,7 +55,7 @@ async def lifespan(app: FastAPI):
         scheduler.shutdown(wait=False)
 
 
-app = FastAPI(title="Parkside Price Tracker", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Observa", version="1.0.0", lifespan=lifespan)
 
 
 @app.get("/api/stats")

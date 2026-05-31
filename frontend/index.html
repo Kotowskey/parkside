@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Parkside Tracker — produkty z lidl.pl</title>
+  <title>Observa — produkty z lidl.pl</title>
 
   <!-- Google tag (gtag.js) + Consent Mode v2 -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-1WRLBNE70H"></script>
@@ -20,6 +20,8 @@
     gtag('js', new Date());
     gtag('config', 'G-1WRLBNE70H');
   </script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7860128970536477"
+    crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -31,9 +33,9 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark">P</span>
+        <span class="brand-mark">O</span>
         <div>
-          <h1>Parkside <span>Tracker</span></h1>
+          <h1>Obser<span>va</span></h1>
           <p class="brand-sub">Wszystkie produkty Parkside z lidl.pl — historia cen i promocje</p>
         </div>
       </div>
@@ -115,10 +117,10 @@
       <button class="modal-close" id="privacyClose">×</button>
       <div class="modal-body privacy">
         <h2>Polityka prywatności</h2>
-        <p class="privacy-updated">Ostatnia aktualizacja: 30.05.2026</p>
+        <p class="privacy-updated">Ostatnia aktualizacja: 31.05.2026</p>
 
         <h3>1. Administrator</h3>
-        <p>Niniejsza strona („Parkside Tracker") jest niekomercyjnym projektem
+        <p>Niniejsza strona („Observa") jest niekomercyjnym projektem
         edukacyjnym, niezwiązanym z Lidl ani Parkside. W sprawach prywatności
         możesz pisać na adres: <a href="mailto:lukasz@t.pl">lukasz@t.pl</a>.</p>
 
@@ -128,21 +130,26 @@
         po wyrażeniu przez Ciebie zgody — zbiera anonimowe dane statystyczne, takie jak:
         odwiedzane podstrony, przybliżona lokalizacja (kraj/miasto), typ urządzenia
         i przeglądarki oraz źródło wejścia na stronę.</p>
+        <p>Po wyrażeniu zgody na reklamy wyświetlamy także reklamy Google AdSense.
+        Google może w tym celu używać plików cookie i podobnych technologii w celu
+        wyświetlania spersonalizowanych lub niespersonalizowanych reklam.</p>
 
         <h3>3. Pliki cookie</h3>
         <p>Pliki cookie niezbędne do działania strony są używane zawsze. Analityczne
-        pliki cookie (Google Analytics) włączane są <strong>tylko za Twoją zgodą</strong>,
-        wyrażoną w oknie zgody. Swój wybór możesz w każdej chwili zmienić, klikając
+        pliki cookie (Google Analytics) oraz reklamowe (Google AdSense) włączane są
+        <strong>tylko za Twoją zgodą</strong>, wyrażoną w oknie zgody. Swój wybór możesz
+        w każdej chwili zmienić, klikając
         <a href="#" id="privacyOpenSettings">„Ustawienia cookies"</a>.</p>
 
         <h3>4. Cel i podstawa przetwarzania</h3>
         <p>Dane analityczne przetwarzamy w celu zrozumienia, jak użytkownicy korzystają
-        ze strony, i jej ulepszania. Podstawą jest Twoja dobrowolna zgoda
+        ze strony, i jej ulepszania. Dane reklamowe służą finansowaniu utrzymania serwisu
+        poprzez wyświetlanie reklam. Podstawą jest Twoja dobrowolna zgoda
         (art. 6 ust. 1 lit. a RODO), którą możesz w każdej chwili wycofać.</p>
 
         <h3>5. Odbiorcy danych</h3>
-        <p>Dane analityczne przetwarzane są przez Google (Google Ireland Ltd.) jako
-        dostawcę usługi Google Analytics. Szczegóły: 
+        <p>Dane analityczne i reklamowe przetwarzane są przez Google (Google Ireland Ltd.)
+        jako dostawcę usług Google Analytics i Google AdSense. Szczegóły:
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">polityka prywatności Google</a>.</p>
 
         <h3>6. Twoje prawa</h3>
@@ -161,9 +168,13 @@
   <script src="https://cdn.jsdelivr.net/gh/orestbida/cookieconsent@3.1.0/dist/cookieconsent.umd.js"></script>
   <script>
     function syncConsentMode() {
-      var granted = CookieConsent.acceptedCategory('analytics');
+      var analytics = CookieConsent.acceptedCategory('analytics');
+      var marketing = CookieConsent.acceptedCategory('marketing');
       gtag('consent', 'update', {
-        'analytics_storage': granted ? 'granted' : 'denied'
+        'analytics_storage': analytics ? 'granted' : 'denied',
+        'ad_storage': marketing ? 'granted' : 'denied',
+        'ad_user_data': marketing ? 'granted' : 'denied',
+        'ad_personalization': marketing ? 'granted' : 'denied'
       });
     }
 
@@ -174,7 +185,8 @@
       },
       categories: {
         necessary: { enabled: true, readOnly: true },
-        analytics: {}
+        analytics: {},
+        marketing: {}
       },
       onConsent: syncConsentMode,
       onChange: syncConsentMode,
@@ -184,7 +196,7 @@
           pl: {
             consentModal: {
               title: 'Używamy cookies 🍪',
-              description: 'Korzystamy z Google Analytics, aby zliczać odwiedziny i ulepszać stronę. Analityczne pliki cookie włączamy tylko za Twoją zgodą.',
+              description: 'Korzystamy z Google Analytics oraz Google AdSense. Analityczne i reklamowe pliki cookie włączamy tylko za Twoją zgodą.',
               acceptAllBtn: 'Akceptuję wszystkie',
               acceptNecessaryBtn: 'Odrzuć',
               showPreferencesBtn: 'Ustawienia'
@@ -205,6 +217,11 @@
                   title: 'Analityczne',
                   description: 'Pomagają zrozumieć, jak korzystasz ze strony (Google Analytics).',
                   linkedCategory: 'analytics'
+                },
+                {
+                  title: 'Reklamowe',
+                  description: 'Umożliwiają wyświetlanie reklam Google AdSense i finansowanie utrzymania serwisu.',
+                  linkedCategory: 'marketing'
                 }
               ]
             }
