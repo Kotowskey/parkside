@@ -43,7 +43,7 @@ set ftp:prefer-epsv no;
 set ftp:use-feat no;
 set ftp:ssl-force ${ssl_force};
 set ssl:verify-certificate no;
-open -u ${FTP_USERNAME} ${scheme}://${SERVER};
+open --env-password -u ${FTP_USERNAME} ${scheme}://${SERVER};
 ${cd_cmd}
 ${put_cmds}
 bye
