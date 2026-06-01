@@ -1,0 +1,62 @@
+# Automatyczny scrape + build + publikacja na dhosting (FTP).
+# Nie wymaga Pythona na hostingu ani włączonego laptopa.
+#
+# Konfiguracja: README → „Automatyzacja (GitHub Actions)”.
+
+name: Update site
+
+on:
+  schedule:
+    # Codziennie o 06:00 UTC (07:00 czasu zimowego w PL)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  scrape-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Restore price-history database
+        uses: actions/cache@v4
+        with:
+          path: data/parkside.db
+          key: parkside-db
+
+      # Opcjonalnie: secret PARKSIDE_DB_BASE64 (plik data/parkside.db zakodowany base64).
+      # Użyj raz, potem usuń secret — dalsze runy korzystają z cache.
+      - name: Seed database from secret (optional)
+        env:
+          B64: ${{ secrets.PARKSIDE_DB_BASE64 }}
+        run: |
+          if [ -n "$B64" ] && [ ! -f data/parkside.db ]; then
+            mkdir -p data
+            echo "$B64" | base64 -d > data/parkside.db
+            echo "Seeded parkside.db from PARKSIDE_DB_BASE64"
+          fi
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Scrape lidl.pl
+        run: python run.py scrape
+
+      - name: Build static site
+        run: python build_static.py
+
+      - name: Publish to dhosting (FTP)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.6
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: public/
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          dangerous-clean-slate: false

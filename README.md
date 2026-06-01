@@ -146,6 +146,48 @@ katalogu użytkownika: `pip install --user -r requirements.txt`, a w
 `deploy/update.sh` ustaw `PYTHON` na `python3`. Wymagany jest też aktywny dostęp
 SSH (włączany w dPanelu).
 
+### Automatyzacja (GitHub Actions) — bez laptopa i bez Pythona na hostingu
+
+Gdy na dhostingu **nie da się** uruchomić scrapera, najprostsza automatyzacja to
+**harmonogram w GitHub Actions**: raz dziennie (lub ręcznie z zakładki Actions)
+uruchamia się `run.py scrape` i `build_static.py` na serwerach GitHub, a gotowe
+pliki z `public/` trafiają na Twoją domenę przez **FTP**.
+
+**Jednorazowa konfiguracja**
+
+1. Wypchnij repozytorium na **GitHub** (publiczne lub prywatne — prywatne ma
+   limit minut Actions na darmowym planie, ale na codzienny scrape zwykle wystarczy).
+2. Wgraj **pierwszą** stronę ręcznie (jak teraz) albo uruchom workflow ręcznie po
+   kroku 4.
+3. **Zachowanie historii z laptopa** (opcjonalnie, jednorazowo): w PowerShell
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("data\parkside.db"))
+   ```
+   Skopiuj wynik do secret `PARKSIDE_DB_BASE64`, uruchom workflow, po udanym runie
+   **usuń** ten secret. Kolejne dni: tylko cache `parkside-db`.
+4. W repozytorium na GitHub: **Settings → Secrets and variables → Actions → New
+   repository secret** — dodaj:
+
+   | Secret | Przykład / opis |
+   |--------|------------------|
+   | `FTP_SERVER` | `ftp.twojadomena.pl` (z dPanelu / danych FTP) |
+   | `FTP_USERNAME` | login FTP |
+   | `FTP_PASSWORD` | hasło FTP |
+   | `FTP_SERVER_DIR` | katalog na serwerze, np. `/public_html/` lub `/domains/twojadomena.pl/public_html/parkside/` — **musi kończyć się `/`** |
+
+5. Workflow jest w `.github/workflows/update-site.yml`. Harmonogram: codziennie
+   06:00 UTC. Ręczne uruchomienie: **Actions → Update site → Run workflow**.
+
+**Historia cen w chmurze** — między uruchomieniami GitHub trzyma `data/parkside.db`
+w **Actions cache** (klucz `parkside-db`). Nie commituj bazy do gita.
+
+**FTP nie działa?** W dPanelu sprawdź, czy włączone jest **FTPS**; w razie problemów
+w workflow zmień `protocol: ftps` na `ftp`. Ścieżkę `FTP_SERVER_DIR` dopasuj w
+menedżerze plików (ten sam folder, gdzie leżą `index.html` i `data.json`).
+
+Inne opcje (płatne / bardziej skomplikowane): mały VPS, Render/Railway cron,
+GitLab CI — ten sam schemat: scrape w CI + upload FTP.
+
 ## Uwagi
 
 Projekt edukacyjny / niekomercyjny, niezwiązany z Lidl ani Parkside. Korzysta z
