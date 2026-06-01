@@ -16,9 +16,9 @@ on:
 
   schedule:
 
-    # Codziennie o 06:00 UTC (07:00 czasu zimowego w PL)
+    # Co godzinę (o pełnej godzinie)
 
-    - cron: "0 6 * * *"
+    - cron: "0 * * * *"
 
   workflow_dispatch:
 
