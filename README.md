@@ -141,10 +141,25 @@ Powstaje katalog `public/` z plikami: `index.html`, `styles.css`, `app.js`,
 
 ### Uwaga o Pythonie na dhosting
 
-Jeśli `python3 -m venv` nie jest dostępne na Twoim planie, użyj instalacji do
-katalogu użytkownika: `pip install --user -r requirements.txt`, a w
-`deploy/update.sh` ustaw `PYTHON` na `python3`. Wymagany jest też aktywny dostęp
-SSH (włączany w dPanelu).
+Ścieżka CRON (`run.py scrape` + `build_static.py`) jest celowo napisana tak, by
+działała na **Pythonie 3.6.8** i korzystała **wyłącznie z biblioteki
+standardowej** (`urllib` zamiast `httpx`). Dzięki temu na hostingu **nie musisz
+nic instalować przez pip** — wystarczy systemowy `python3`:
+
+```bash
+cd ~/parkside
+python3 run.py scrape
+python3 build_static.py
+```
+
+Pakiety z `requirements.txt` (FastAPI, uvicorn, APScheduler) są potrzebne tylko
+do lokalnego serwera deweloperskiego (`backend/main.py`, wymaga Pythona 3.8+) —
+**nie** do aktualizacji danych przez CRON.
+
+Jeśli mimo to chcesz użyć virtualenva, a `python3 -m venv` nie jest dostępne na
+Twoim planie, użyj instalacji do katalogu użytkownika
+(`pip install --user -r requirements.txt`). Do uruchamiania CRON-a wymagany jest
+aktywny dostęp SSH (włączany w dPanelu).
 
 ## Uwagi
 

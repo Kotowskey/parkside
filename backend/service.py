@@ -1,6 +1,8 @@
-"""Scrape orchestration: runs the scraper and persists results."""
+"""Scrape orchestration: runs the scraper and persists results.
 
-from __future__ import annotations
+Kept Python 3.6.8-compatible so the CRON update path runs on legacy shared
+hosting (no PEP 563 future import / no 3.7+ syntax).
+"""
 
 import logging
 import threading

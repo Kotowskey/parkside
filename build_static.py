@@ -9,14 +9,16 @@ Reads the SQLite database produced by the scraper and writes:
 The resulting folder is self-contained and can be uploaded to any static / PHP
 shared hosting (e.g. dhosting.pl) — no Python runtime needed to *serve* it.
 The data is refreshed by re-running the scraper + this script from cron.
-"""
 
-from __future__ import annotations
+Kept Python 3.6.8-compatible (no PEP 563 future import / no 3.7+ syntax) so the
+CRON build runs on legacy shared hosting with the standard library only.
+"""
 
 import json
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Dict, List
 
 from backend import database
 
@@ -25,11 +27,11 @@ FRONTEND = ROOT / "frontend"
 PUBLIC = ROOT / "public"
 
 
-def build_data() -> dict:
+def build_data() -> Dict[str, Any]:
     """Collect everything the static frontend needs into one JSON-able dict."""
     database.init_db()
     stats = database.get_stats()
-    products: list[dict] = []
+    products = []  # type: List[dict]
     page = 1
     while True:
         batch = database.list_products(page=page, page_size=100)

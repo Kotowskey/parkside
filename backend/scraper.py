@@ -8,16 +8,22 @@ website itself calls to render its product grid:
 The endpoint returns paginated JSON. We page through every result for the
 "parkside" query and keep only items whose brand is PARKSIDE / PARKSIDE
 PERFORMANCE.
+
+Compatibility note: this module uses only the Python standard library
+(``urllib``) so it runs on Python 3.6.8 shared hosting without any pip
+dependencies. Avoid Python 3.7+ syntax here (no ``from __future__ import
+annotations``, no ``X | None`` unions, no builtin generic subscripts in
+evaluated annotations).
 """
 
-from __future__ import annotations
-
+import json
 import logging
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass, asdict
-from typing import Any, Iterable
-
-import httpx
+from typing import Any, Dict, Iterable, List, Optional
 
 logger = logging.getLogger("parkside.scraper")
 
@@ -57,20 +63,35 @@ class ScrapedProduct:
     url: str
     image: str
     currency: str
-    price: float | None
-    old_price: float | None
-    discount_percent: int | None
+    price: Optional[float]
+    old_price: Optional[float]
+    discount_percent: Optional[int]
     on_promotion: bool
-    promo_end: str | None
-    rating_average: float | None
-    rating_count: int | None
+    promo_end: Optional[str]
+    rating_average: Optional[float]
+    rating_count: Optional[int]
     online_available: bool
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self):
+        # type: () -> Dict[str, Any]
         return asdict(self)
 
 
-def _parse_item(item: dict[str, Any]) -> ScrapedProduct | None:
+def _get_json(url, params, headers, timeout):
+    # type: (str, Dict[str, Any], Dict[str, str], float) -> Any
+    """Perform a GET request and return parsed JSON (stdlib only)."""
+    full_url = url + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(full_url, headers=headers)
+    # urlopen raises urllib.error.HTTPError on non-2xx responses (acts like
+    # raise_for_status) and follows redirects for GET by default.
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        charset = resp.headers.get_content_charset() or "utf-8"
+        raw = resp.read().decode(charset)
+    return json.loads(raw)
+
+
+def _parse_item(item):
+    # type: (Dict[str, Any]) -> Optional[ScrapedProduct]
     """Convert a single API "item" into a ScrapedProduct, or None to skip."""
     gridbox = item.get("gridbox") or {}
     data = gridbox.get("data") or {}
@@ -97,7 +118,7 @@ def _parse_item(item: dict[str, Any]) -> ScrapedProduct | None:
         return None
 
     canonical = data.get("canonicalUrl") or data.get("canonicalPath") or ""
-    url = f"{PRODUCT_BASE_URL}{canonical}" if canonical.startswith("/") else canonical
+    url = "{}{}".format(PRODUCT_BASE_URL, canonical) if canonical.startswith("/") else canonical
 
     ratings = data.get("ratings") or {}
     stock = data.get("stockAvailability") or {}
@@ -122,53 +143,43 @@ def _parse_item(item: dict[str, Any]) -> ScrapedProduct | None:
     )
 
 
-def fetch_all_products(
-    *,
-    max_pages: int = 60,
-    delay: float = 0.4,
-    timeout: float = 30.0,
-) -> list[ScrapedProduct]:
+def fetch_all_products(max_pages=60, delay=0.4, timeout=30.0):
+    # type: (int, float, float) -> List[ScrapedProduct]
     """Fetch every Parkside product from lidl.pl, paginating through the API.
 
     Returns a de-duplicated list of ScrapedProduct (one entry per product id).
     """
-    products: dict[str, ScrapedProduct] = {}
+    products = {}  # type: Dict[str, ScrapedProduct]
 
-    with httpx.Client(headers=HEADERS, timeout=timeout, follow_redirects=True) as client:
-        offset = 0
-        num_found: int | None = None
+    offset = 0
+    num_found = None  # type: Optional[int]
 
-        for page in range(max_pages):
-            params = {
-                **DEFAULT_PARAMS,
-                "fetchsize": PAGE_SIZE,
-                "offset": offset,
-            }
-            logger.info("Fetching page %s (offset=%s)", page + 1, offset)
+    for page in range(max_pages):
+        params = dict(DEFAULT_PARAMS)
+        params["fetchsize"] = PAGE_SIZE
+        params["offset"] = offset
+        logger.info("Fetching page %s (offset=%s)", page + 1, offset)
 
-            resp = client.get(SEARCH_URL, params=params)
-            resp.raise_for_status()
-            payload = resp.json()
+        payload = _get_json(SEARCH_URL, params, HEADERS, timeout)
 
-            if num_found is None:
-                num_found = payload.get("numFound", 0)
-                logger.info("API reports %s total results for query", num_found)
+        if num_found is None:
+            num_found = payload.get("numFound", 0)
+            logger.info("API reports %s total results for query", num_found)
 
-            items: Iterable[dict[str, Any]] = payload.get("items") or []
-            items = list(items)
-            if not items:
-                break
+        items = list(payload.get("items") or [])  # type: List[Dict[str, Any]]
+        if not items:
+            break
 
-            for item in items:
-                parsed = _parse_item(item)
-                if parsed is not None:
-                    products[parsed.product_id] = parsed
+        for item in items:
+            parsed = _parse_item(item)
+            if parsed is not None:
+                products[parsed.product_id] = parsed
 
-            offset += PAGE_SIZE
-            if num_found is not None and offset >= num_found:
-                break
+        offset += PAGE_SIZE
+        if num_found is not None and offset >= num_found:
+            break
 
-            time.sleep(delay)
+        time.sleep(delay)
 
     result = list(products.values())
     logger.info("Scraped %s unique Parkside products", len(result))
@@ -179,6 +190,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     items = fetch_all_products()
     on_promo = sum(1 for p in items if p.on_promotion)
-    print(f"Total Parkside products: {len(items)} | on promotion: {on_promo}")
+    print("Total Parkside products: {} | on promotion: {}".format(len(items), on_promo))
     for p in items[:5]:
-        print(f" - {p.product_id} {p.title[:50]} {p.price} {p.currency} promo={p.on_promotion}")
+        print(" - {} {} {} {} promo={}".format(
+            p.product_id, p.title[:50], p.price, p.currency, p.on_promotion))

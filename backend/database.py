@@ -1,12 +1,15 @@
-"""SQLite persistence layer for Parkside products and their price history."""
+"""SQLite persistence layer for Parkside products and their price history.
 
-from __future__ import annotations
+Kept compatible with Python 3.6.8 (no PEP 563 future import, no ``X | None``
+unions, no builtin generic subscripts in evaluated annotations) so the CRON
+update path runs on legacy shared hosting.
+"""
 
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Dict, Iterable, List, Optional
 
 from .scraper import ScrapedProduct
 
@@ -108,7 +111,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     )
 
 
-def _price_changed(conn: sqlite3.Connection, product_id: str, price: float | None,
+def _price_changed(conn: sqlite3.Connection, product_id: str, price: Optional[float],
                    on_promotion: bool) -> bool:
     """Only append a new history row if price or promo state actually changed."""
     row = conn.execute(
@@ -121,7 +124,7 @@ def _price_changed(conn: sqlite3.Connection, product_id: str, price: float | Non
     return row["price"] != price or bool(row["on_promotion"]) != on_promotion
 
 
-def save_products(products: Iterable[ScrapedProduct]) -> dict[str, int]:
+def save_products(products: Iterable[ScrapedProduct]) -> Dict[str, int]:
     """Upsert products and append price-history snapshots when something changed."""
     now = _now()
     inserted_history = 0
@@ -184,7 +187,7 @@ def save_products(products: Iterable[ScrapedProduct]) -> dict[str, int]:
     return {"total": total, "promo": promo, "history_rows": inserted_history}
 
 
-def record_run(started_at: str, finished_at: str | None, product_count: int,
+def record_run(started_at: str, finished_at: Optional[str], product_count: int,
                promo_count: int, status: str, message: str = "") -> None:
     with get_connection() as conn:
         conn.execute(
@@ -195,11 +198,11 @@ def record_run(started_at: str, finished_at: str | None, product_count: int,
         )
 
 
-def list_products(search: str | None = None, only_promo: bool = False,
+def list_products(search: Optional[str] = None, only_promo: bool = False,
                   only_performance: bool = False, only_online: bool = False,
-                  sort: str = "title", page: int = 1, page_size: int = 100) -> dict[str, Any]:
+                  sort: str = "title", page: int = 1, page_size: int = 100) -> Dict[str, Any]:
     base = "FROM products WHERE 1=1"
-    params: list[Any] = []
+    params = []  # type: List[Any]
     if search:
         base += " AND title LIKE ?"
         params.append(f"%{search}%")
@@ -239,7 +242,7 @@ def list_products(search: str | None = None, only_promo: bool = False,
         }
 
 
-def get_product(product_id: str) -> dict[str, Any] | None:
+def get_product(product_id: str) -> Optional[Dict[str, Any]]:
     with get_connection() as conn:
         row = conn.execute(
             "SELECT * FROM products WHERE product_id = ?", (product_id,)
@@ -267,7 +270,7 @@ def get_product(product_id: str) -> dict[str, Any] | None:
         return product
 
 
-def get_stats() -> dict[str, Any]:
+def get_stats() -> Dict[str, Any]:
     with get_connection() as conn:
         total = conn.execute("SELECT COUNT(*) AS c FROM products").fetchone()["c"]
         promo = conn.execute(
