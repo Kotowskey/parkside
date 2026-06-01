@@ -181,9 +181,14 @@ pliki z `public/` trafiają na Twoją domenę przez **FTP**.
 **Historia cen w chmurze** — między uruchomieniami GitHub trzyma `data/parkside.db`
 w **Actions cache** (klucz `parkside-db`). Nie commituj bazy do gita.
 
-**FTP nie działa?** W dPanelu sprawdź, czy włączone jest **FTPS**; w razie problemów
-w workflow zmień `protocol: ftps` na `ftp`. Ścieżkę `FTP_SERVER_DIR` dopasuj w
-menedżerze plików (ten sam folder, gdzie leżą `index.html` i `data.json`).
+**FTP / błąd `ECONNRESET` (data socket)** — typowe na hostingu współdzielonym z
+GitHub Actions. Workflow wgrywa pliki przez **curl** (nie FTP-Deploy-Action), z
+`--disable-epsv`, żeby uniknąć problemów z trybem pasywnym IPv6. Jeśli nadal pada:
+- sprawdź `FTP_SERVER_DIR` (ten sam katalog co w FileZilli, końcówka `/`);
+- w dPanelu użyj hosta FTP dokładnie jak w panelu (bez `https://`);
+- jeśli FileZilla łączy się tylko po **zwykłym FTP** (bez TLS), w workflow w kroku
+  curl zamień `--ftp-ssl-reqd` na `--ftp-ssl` albo usuń oba flagi SSL i użyj
+  `ftp://` zamiast `ftps://` w zmiennej `BASE`.
 
 Inne opcje (płatne / bardziej skomplikowane): mały VPS, Render/Railway cron,
 GitLab CI — ten sam schemat: scrape w CI + upload FTP.

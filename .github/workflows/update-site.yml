@@ -49,14 +49,43 @@ jobs:
       - name: Build static site
         run: python build_static.py
 
-      - name: Publish to dhosting (FTP)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: public/
-          server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          dangerous-clean-slate: false
+      # curl zamiast FTP-Deploy-Action — omija ECONNRESET (EPSV/IPv6 na shared hosting).
+      - name: Publish to dhosting (FTPS via curl)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          set -euo pipefail
+          SERVER="${FTP_SERVER#ftp://}"
+          SERVER="${SERVER#ftps://}"
+          REMOTE="${FTP_SERVER_DIR}"
+          REMOTE="${REMOTE#/}"
+          if [ -n "$REMOTE" ] && [ "${REMOTE: -1}" != "/" ]; then
+            REMOTE="${REMOTE}/"
+          fi
+          BASE="ftps://${SERVER}/${REMOTE}"
+
+          upload() {
+            file="$1"
+            n=0
+            while [ "$n" -lt 5 ]; do
+              if curl --fail --show-error --ftp-ssl-reqd --ftp-pasv --disable-epsv \
+                -T "public/${file}" \
+                --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+                "${BASE}${file}"; then
+                echo "Uploaded ${file}"
+                return 0
+              fi
+              n=$((n + 1))
+              echo "Retry ${n}/5 for ${file}..."
+              sleep 5
+            done
+            echo "Failed to upload ${file}"
+            return 1
+          }
+
+          for f in index.html styles.css app.js data.json; do
+            upload "$f"
+          done
