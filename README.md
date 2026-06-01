@@ -181,14 +181,25 @@ pliki z `public/` trafiają na Twoją domenę przez **FTP**.
 **Historia cen w chmurze** — między uruchomieniami GitHub trzyma `data/parkside.db`
 w **Actions cache** (klucz `parkside-db`). Nie commituj bazy do gita.
 
-**FTP / błąd `ECONNRESET` (data socket)** — typowe na hostingu współdzielonym z
-GitHub Actions. Workflow wgrywa pliki przez **curl** (nie FTP-Deploy-Action), z
-`--disable-epsv`, żeby uniknąć problemów z trybem pasywnym IPv6. Jeśli nadal pada:
-- sprawdź `FTP_SERVER_DIR` (ten sam katalog co w FileZilli, końcówka `/`);
-- w dPanelu użyj hosta FTP dokładnie jak w panelu (bez `https://`);
-- jeśli FileZilla łączy się tylko po **zwykłym FTP** (bez TLS), w workflow w kroku
-  curl zamień `--ftp-ssl-reqd` na `--ftp-ssl` albo usuń oba flagi SSL i użyj
-  `ftp://` zamiast `ftps://` w zmiennej `BASE`.
+**FTP wisi / `0 bytes` przez 30+ s** — GitHub nie dociera do kanału danych FTP
+(passive mode / firewall). Sprawdź w **dPanel → Konta FTP** (edycja konta):
+
+1. **Dostęp z dowolnego IP** (nie tylko Twojego domu) — Actions ma inne adresy
+   przy każdym uruchomieniu.
+2. **Katalog konta FTP** — jeśli przy tworzeniu konta wskazałeś już folder strony
+   (np. `public_html/parkside`), ustaw secret `FTP_SERVER_DIR` na **pusty** albo `/`,
+   nie pełną ścieżkę `domains/...` (inaczej upload idzie w złe miejsce i może wisieć).
+3. Host FTP dokładnie jak w panelu (`ftp.domena.pl`), bez `https://`.
+
+Deploy idzie przez `deploy/publish.sh` (**lftp**: najpierw FTPS, potem zwykły FTP).
+
+**SFTP przez SSH (najpewniejsze na dhostingu)** — jeśli masz włączone SSH w dPanelu:
+
+1. **Settings → Secrets**: `SSH_HOST` (np. `s123.dhosting.pl`), `SSH_USERNAME`,
+   `SSH_PRIVATE_KEY` (klucz prywatny), `SSH_TARGET_DIR` (np.
+   `domains/twojadomena.pl/public_html/parkside`).
+2. **Settings → Variables → Actions**: `USE_SFTP` = `true`.
+3. Uruchom workflow ponownie — upload przez SCP, bez FTP.
 
 Inne opcje (płatne / bardziej skomplikowane): mały VPS, Render/Railway cron,
 GitLab CI — ten sam schemat: scrape w CI + upload FTP.

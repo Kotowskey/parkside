@@ -1,91 +1,141 @@
 # Automatyczny scrape + build + publikacja na dhosting (FTP).
+
 # Nie wymaga Pythona na hostingu ani włączonego laptopa.
+
 #
+
 # Konfiguracja: README → „Automatyzacja (GitHub Actions)”.
+
+
 
 name: Update site
 
+
+
 on:
+
   schedule:
+
     # Codziennie o 06:00 UTC (07:00 czasu zimowego w PL)
+
     - cron: "0 6 * * *"
+
   workflow_dispatch:
 
+
+
 jobs:
+
   scrape-and-deploy:
+
     runs-on: ubuntu-latest
+
     steps:
+
       - uses: actions/checkout@v4
 
+
+
       - uses: actions/setup-python@v5
+
         with:
+
           python-version: "3.11"
+
           cache: pip
 
+
+
       - name: Restore price-history database
+
         uses: actions/cache@v4
+
         with:
+
           path: data/parkside.db
+
           key: parkside-db
 
+
+
       # Opcjonalnie: secret PARKSIDE_DB_BASE64 (plik data/parkside.db zakodowany base64).
+
       # Użyj raz, potem usuń secret — dalsze runy korzystają z cache.
+
       - name: Seed database from secret (optional)
+
         env:
+
           B64: ${{ secrets.PARKSIDE_DB_BASE64 }}
+
         run: |
+
           if [ -n "$B64" ] && [ ! -f data/parkside.db ]; then
+
             mkdir -p data
+
             echo "$B64" | base64 -d > data/parkside.db
+
             echo "Seeded parkside.db from PARKSIDE_DB_BASE64"
+
           fi
+
+
 
       - name: Install dependencies
+
         run: pip install -r requirements.txt
 
+
+
       - name: Scrape lidl.pl
+
         run: python run.py scrape
 
+
+
       - name: Build static site
+
         run: python build_static.py
 
-      # curl zamiast FTP-Deploy-Action — omija ECONNRESET (EPSV/IPv6 na shared hosting).
-      - name: Publish to dhosting (FTPS via curl)
+
+
+      - name: Publish to dhosting
+
         env:
+
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
+
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+
+          USE_SFTP: ${{ vars.USE_SFTP }}
+
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+
+          SSH_TARGET_DIR: ${{ secrets.SSH_TARGET_DIR }}
+
         run: |
-          set -euo pipefail
-          SERVER="${FTP_SERVER#ftp://}"
-          SERVER="${SERVER#ftps://}"
-          REMOTE="${FTP_SERVER_DIR}"
-          REMOTE="${REMOTE#/}"
-          if [ -n "$REMOTE" ] && [ "${REMOTE: -1}" != "/" ]; then
-            REMOTE="${REMOTE}/"
+
+          chmod +x deploy/publish.sh
+
+          if [ "${USE_SFTP}" = "true" ]; then
+
+            mkdir -p ~/.ssh
+
+            printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+
+            chmod 600 ~/.ssh/id_ed25519
+
+            export SSH_HOST SSH_USERNAME SSH_TARGET_DIR SSH_KEY_FILE=~/.ssh/id_ed25519
+
           fi
-          BASE="ftps://${SERVER}/${REMOTE}"
 
-          upload() {
-            file="$1"
-            n=0
-            while [ "$n" -lt 5 ]; do
-              if curl --fail --show-error --ftp-ssl-reqd --ftp-pasv --disable-epsv \
-                -T "public/${file}" \
-                --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
-                "${BASE}${file}"; then
-                echo "Uploaded ${file}"
-                return 0
-              fi
-              n=$((n + 1))
-              echo "Retry ${n}/5 for ${file}..."
-              sleep 5
-            done
-            echo "Failed to upload ${file}"
-            return 1
-          }
+          deploy/publish.sh
 
-          for f in index.html styles.css app.js data.json; do
-            upload "$f"
-          done
+
