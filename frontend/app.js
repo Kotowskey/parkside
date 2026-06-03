@@ -8,6 +8,26 @@ const IS_STATIC = !!STATIC_URL;
 
 const PAGE_SIZE = 100;
 
+// ---------- Amazon Associates ----------
+// Produkty Parkside są ekskluzywne dla Lidla, więc nie ma ich na Amazon.
+// Kierujemy więc do wyszukiwania podobnych narzędzi z naszym tagiem partnerskim.
+const AMAZON_TAG = "loucas05-21";
+const AMAZON_DOMAIN = "amazon.pl";
+
+function amazonSearchUrl(title) {
+  const cleaned = (title || "")
+    .replace(/PARKSIDE\s+PERFORMANCE/gi, "")
+    .replace(/PARKSIDE/gi, "")
+    .replace(/[®™]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const params = new URLSearchParams({
+    k: cleaned || "elektronarzędzia",
+    tag: AMAZON_TAG,
+  });
+  return `https://www.${AMAZON_DOMAIN}/s?${params.toString()}`;
+}
+
 const state = {
   search: "",
   onlyPromo: false,
@@ -264,13 +284,17 @@ function renderGrid() {
             ${oldPriceHtml}
             <span class="price-now ${promo ? "promo" : ""}">${fmtPrice(p.last_price, p.currency)}</span>
           </div>
+          <a class="card-amazon" href="${amazonSearchUrl(p.title)}" target="_blank" rel="sponsored noopener" title="Szukaj podobnych produktów na Amazon">Podobne na Amazon →</a>
         </div>
       </article>`;
     })
     .join("");
 
   grid.querySelectorAll(".card").forEach((el) => {
-    el.addEventListener("click", () => openModal(el.dataset.id));
+    el.addEventListener("click", (e) => {
+      if (e.target.closest(".card-amazon")) return; // pozwól otworzyć link afiliacyjny
+      openModal(el.dataset.id);
+    });
   });
 }
 
@@ -334,7 +358,11 @@ async function openModal(productId) {
       <canvas id="priceChart" height="220"></canvas>
     </div>
 
-    <a class="modal-link" href="${p.url}" target="_blank" rel="noopener">Zobacz na lidl.pl →</a>
+    <div class="modal-actions">
+      <a class="modal-link" href="${p.url}" target="_blank" rel="noopener">Zobacz na lidl.pl →</a>
+      <a class="modal-link amazon" href="${amazonSearchUrl(p.title)}" target="_blank" rel="sponsored noopener">Znajdź podobne na Amazon →</a>
+    </div>
+    <p class="affiliate-note">Link partnerski Amazon — jako Partner Amazon zarabiamy na kwalifikujących się zakupach.</p>
   `;
 
   renderChart(p);
