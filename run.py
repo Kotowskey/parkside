@@ -16,6 +16,9 @@ def main() -> None:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
         result = service.run_scrape()
         print(result)
+        # Fail loudly so CI / cron stops here instead of publishing stale or empty data.
+        if result["status"] != "success" or not result["total"]:
+            sys.exit(1)
         return
 
     import uvicorn

@@ -1,0 +1,86 @@
+# Scrape + build + publikacja na GitHub Pages: https://kotowskey.github.io/parkside/
+# Działa niezależnie od update-site.yml (FTP → dhosting).
+# Konfiguracja: README → „Wersja na GitHub Pages”.
+
+name: Publish to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Co godzinę, ale nie o pełnej: wtedy GitHub najczęściej opóźnia i pomija harmonogram.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Jedna publikacja naraz; trwającej nie przerywamy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Kończy się błędem, jeśli Pages nie są włączone w ustawieniach repozytorium.
+      - uses: actions/configure-pages@v6
+        id: pages
+
+      # Historia cen żyje w data/parkside.db. Wpisu w cache nie da się nadpisać, dlatego
+      # każdy run zapisuje bazę pod nowym kluczem, a wczytuje najnowszą po prefiksie.
+      - name: Restore price-history database
+        uses: actions/cache@v6
+        with:
+          path: data/parkside.db
+          key: pages-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pages-db-
+
+      # GitHub usuwa cache po 7 dniach bez użycia. Wtedy bierzemy kopię bazy opublikowaną
+      # razem ze stroną. Tylko 404 oznacza pierwszą publikację; przy każdym innym błędzie
+      # przerywamy, żeby nie nadpisać historii pustą bazą.
+      - name: Restore database from the published site
+        if: hashFiles('data/parkside.db') == ''
+        env:
+          DB_URL: ${{ steps.pages.outputs.base_url }}/parkside.db
+        run: |
+          mkdir -p data
+          status=$(curl -sSL --retry 3 -o data/parkside.db -w '%{http_code}' "$DB_URL")
+          case "$status" in
+            200) echo "Restored price history from $DB_URL" ;;
+            404) echo "No published database yet, starting from scratch"; rm -f data/parkside.db ;;
+            *) echo "::error::$DB_URL returned HTTP $status"; exit 1 ;;
+          esac
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Scrape lidl.pl
+        run: python run.py scrape
+
+      - name: Build static site
+        run: |
+          python build_static.py
+          cp data/parkside.db public/
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

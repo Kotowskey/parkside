@@ -40,6 +40,9 @@ frontend/
 data/
   parkside.db    # generowana baza (poza gitem)
 public/          # wygenerowana wersja statyczna (build_static.py, poza gitem)
+.github/workflows/
+  pages.yml        # publikacja na GitHub Pages (kotowskey.github.io/parkside/)
+  update-site.yml  # publikacja na dhosting.pl przez FTP
 deploy/
   update.sh      # skrypt CRON dla dhosting.pl (scrape + build + publikacja)
 build_static.py  # eksport bazy -> statyczny katalog public/
@@ -92,6 +95,34 @@ Następnie otwórz **http://127.0.0.1:8000**.
 Wbudowany `APScheduler` ponawia scrape **co 12 godzin** (parametr
 `SCRAPE_INTERVAL_HOURS` w `backend/main.py`), dzięki czemu historia cen rośnie
 automatycznie, gdy serwer działa.
+
+## Wersja na GitHub Pages (kotowskey.github.io)
+
+Adres: **https://kotowskey.github.io/parkside/**
+
+Workflow `.github/workflows/pages.yml` co godzinę (oraz po każdym pushu do `main`)
+pobiera dane z lidl.pl, buduje wersję statyczną (`build_static.py`) i publikuje ją na
+GitHub Pages. Nie potrzebuje hostingu, FTP ani sekretów i działa niezależnie od
+wdrożenia na dhosting opisanego niżej. GitHub często opóźnia lub pomija zaplanowane
+uruchomienia, więc w praktyce dane odświeżają się zwykle co 1–5 godzin.
+
+**Jednorazowa konfiguracja**
+
+1. **Settings → Pages → Build and deployment → Source**: wybierz **GitHub Actions**.
+2. Wypchnij kod na `main` albo uruchom workflow ręcznie: **Actions → Publish to GitHub
+   Pages → Run workflow**.
+
+**Historia cen** jest w bazie `parkside.db`, którą workflow przenosi między
+uruchomieniami w Actions cache. GitHub usuwa cache po 7 dniach bez użycia, dlatego kopia
+bazy jest też publikowana razem ze stroną (`/parkside/parkside.db`) i po dłuższej
+przerwie workflow wczytuje ją stamtąd. Niczego nie trzeba commitować do gita.
+
+Gdy scrape się nie uda, workflow kończy się błędem, a na stronie zostaje poprzednia
+wersja.
+
+> W publicznym repozytorium GitHub wyłącza harmonogram po 60 dniach bez aktywności.
+> Wznowisz go w **Actions → Publish to GitHub Pages → Enable workflow**. Historia cen
+> przy tym nie przepada.
 
 ## Wdrożenie na hosting współdzielony (dhosting.pl)
 
