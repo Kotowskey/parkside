@@ -24,6 +24,10 @@ zostawia tylko produkty marki **PARKSIDE®** / **PARKSIDE PERFORMANCE®**
 - **Historia cen** — przy każdym uruchomieniu scrapera nowy punkt jest
   dopisywany **tylko gdy cena lub status promocji się zmienił**. Historia
   buduje się więc z czasem, a wykres w aplikacji pokazuje jej przebieg.
+- **Produkty wycofane** — strona pokazuje tylko to, co zwróciło ostatnie
+  pobranie. Produkt, który zniknął ze sklepu, znika z listy i statystyk, ale jego
+  historia zostaje w bazie i wraca razem z nim. Niepełna odpowiedź API kończy
+  scrape błędem, żeby nie ukryć produktów, które nadal są w sprzedaży.
 
 ## Architektura
 

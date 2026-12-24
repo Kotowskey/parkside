@@ -15,6 +15,10 @@ DB_PATH = DATA_DIR / "parkside.db"
 
 PERFORMANCE_SQL = "brand_id = 'PARP' OR UPPER(brand) LIKE '%PERFORMANCE%'"
 
+# save_products() stamps a whole scrape with one timestamp, so an older last_seen
+# means the product was missing from the latest scrape: withdrawn from the shop.
+IN_SHOP_SQL = "last_seen = (SELECT MAX(last_seen) FROM products)"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products (
     product_id      TEXT PRIMARY KEY,
@@ -198,7 +202,7 @@ def record_run(started_at: str, finished_at: str | None, product_count: int,
 def list_products(search: str | None = None, only_promo: bool = False,
                   only_performance: bool = False, only_online: bool = False,
                   sort: str = "title", page: int = 1, page_size: int = 100) -> dict[str, Any]:
-    base = "FROM products WHERE 1=1"
+    base = f"FROM products WHERE {IN_SHOP_SQL}"
     params: list[Any] = []
     if search:
         base += " AND title LIKE ?"
@@ -269,13 +273,10 @@ def get_product(product_id: str) -> dict[str, Any] | None:
 
 def get_stats() -> dict[str, Any]:
     with get_connection() as conn:
-        total = conn.execute("SELECT COUNT(*) AS c FROM products").fetchone()["c"]
-        promo = conn.execute(
-            "SELECT COUNT(*) AS c FROM products WHERE on_promotion = 1"
-        ).fetchone()["c"]
-        performance = conn.execute(
-            f"SELECT COUNT(*) AS c FROM products WHERE {PERFORMANCE_SQL}"
-        ).fetchone()["c"]
+        in_shop = f"SELECT COUNT(*) AS c FROM products WHERE {IN_SHOP_SQL}"
+        total = conn.execute(in_shop).fetchone()["c"]
+        promo = conn.execute(f"{in_shop} AND on_promotion = 1").fetchone()["c"]
+        performance = conn.execute(f"{in_shop} AND ({PERFORMANCE_SQL})").fetchone()["c"]
         parkside = total - performance
         last_run = conn.execute(
             "SELECT * FROM scrape_runs ORDER BY id DESC LIMIT 1"
