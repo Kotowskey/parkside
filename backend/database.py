@@ -184,6 +184,15 @@ def save_products(products: Iterable[ScrapedProduct]) -> dict[str, int]:
                      int(p.on_promotion), p.promo_end, now),
                 )
                 inserted_history += 1
+            else:
+                # Same price, but the promotion itself may have changed (e.g. been extended).
+                conn.execute(
+                    """UPDATE price_history
+                       SET old_price=?, discount_percent=?, promo_end=?
+                       WHERE id = (SELECT id FROM price_history WHERE product_id = ?
+                                   ORDER BY scraped_at DESC, id DESC LIMIT 1)""",
+                    (p.old_price, p.discount_percent, p.promo_end, p.product_id),
+                )
 
     return {"total": total, "promo": promo, "history_rows": inserted_history}
 
