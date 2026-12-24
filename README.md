@@ -108,7 +108,7 @@ Workflow `.github/workflows/pages.yml` co godzinę (oraz po każdym pushu do `ma
 pobiera dane z lidl.pl, buduje wersję statyczną (`build_static.py`) i publikuje ją na
 GitHub Pages. Nie potrzebuje hostingu, FTP ani sekretów i działa niezależnie od
 wdrożenia na dhosting opisanego niżej. GitHub często opóźnia lub pomija zaplanowane
-uruchomienia, więc w praktyce dane odświeżają się zwykle co 1–5 godzin.
+uruchomienia, więc w praktyce dane odświeżają się zwykle co 5–8 godzin.
 
 **Jednorazowa konfiguracja**
 
