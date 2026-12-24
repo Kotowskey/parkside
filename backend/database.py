@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,10 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DB_PATH = DATA_DIR / "parkside.db"
 
 PERFORMANCE_SQL = "brand_id = 'PARP' OR UPPER(brand) LIKE '%PERFORMANCE%'"
+
+# save_products() stamps a whole scrape with one timestamp, so an older last_seen
+# means the product was missing from the latest scrape: withdrawn from the shop.
+IN_SHOP_SQL = "last_seen = (SELECT MAX(last_seen) FROM products)"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products (
@@ -65,6 +70,16 @@ CREATE TABLE IF NOT EXISTS scrape_runs (
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _fold(text: str | None) -> str:
+    """Lower-case and strip diacritics, so "wkretarka" matches "Wkrętarka".
+
+    Keep in sync with fold() in frontend/app.js.
+    """
+    decomposed = unicodedata.normalize("NFD", (text or "").lower())
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return stripped.replace("ł", "l")  # "ł" has no decomposed form
 
 
 @contextmanager
@@ -180,6 +195,15 @@ def save_products(products: Iterable[ScrapedProduct]) -> dict[str, int]:
                      int(p.on_promotion), p.promo_end, now),
                 )
                 inserted_history += 1
+            else:
+                # Same price, but the promotion itself may have changed (e.g. been extended).
+                conn.execute(
+                    """UPDATE price_history
+                       SET old_price=?, discount_percent=?, promo_end=?
+                       WHERE id = (SELECT id FROM price_history WHERE product_id = ?
+                                   ORDER BY scraped_at DESC, id DESC LIMIT 1)""",
+                    (p.old_price, p.discount_percent, p.promo_end, p.product_id),
+                )
 
     return {"total": total, "promo": promo, "history_rows": inserted_history}
 
@@ -198,11 +222,11 @@ def record_run(started_at: str, finished_at: str | None, product_count: int,
 def list_products(search: str | None = None, only_promo: bool = False,
                   only_performance: bool = False, only_online: bool = False,
                   sort: str = "title", page: int = 1, page_size: int = 100) -> dict[str, Any]:
-    base = "FROM products WHERE 1=1"
+    base = f"FROM products WHERE {IN_SHOP_SQL}"
     params: list[Any] = []
-    if search:
-        base += " AND title LIKE ?"
-        params.append(f"%{search}%")
+    for word in _fold(search).split():
+        base += " AND instr(fold(title), ?) > 0"
+        params.append(word)
     if only_promo:
         base += " AND on_promotion = 1"
     if only_performance:
@@ -222,6 +246,7 @@ def list_products(search: str | None = None, only_promo: bool = False,
     page_size = min(max(1, page_size), 100)
 
     with get_connection() as conn:
+        conn.create_function("fold", 1, _fold)
         total = conn.execute(f"SELECT COUNT(*) AS c {base}", params).fetchone()["c"]
         total_pages = max(1, (total + page_size - 1) // page_size) if total else 1
         page = min(page, total_pages)
@@ -269,13 +294,10 @@ def get_product(product_id: str) -> dict[str, Any] | None:
 
 def get_stats() -> dict[str, Any]:
     with get_connection() as conn:
-        total = conn.execute("SELECT COUNT(*) AS c FROM products").fetchone()["c"]
-        promo = conn.execute(
-            "SELECT COUNT(*) AS c FROM products WHERE on_promotion = 1"
-        ).fetchone()["c"]
-        performance = conn.execute(
-            f"SELECT COUNT(*) AS c FROM products WHERE {PERFORMANCE_SQL}"
-        ).fetchone()["c"]
+        in_shop = f"SELECT COUNT(*) AS c FROM products WHERE {IN_SHOP_SQL}"
+        total = conn.execute(in_shop).fetchone()["c"]
+        promo = conn.execute(f"{in_shop} AND on_promotion = 1").fetchone()["c"]
+        performance = conn.execute(f"{in_shop} AND ({PERFORMANCE_SQL})").fetchone()["c"]
         parkside = total - performance
         last_run = conn.execute(
             "SELECT * FROM scrape_runs ORDER BY id DESC LIMIT 1"

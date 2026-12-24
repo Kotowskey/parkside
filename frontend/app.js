@@ -66,6 +66,12 @@ function fmtDateShort(iso) {
   return d.toLocaleDateString("pl-PL", { day: "2-digit", month: "short", year: "2-digit" });
 }
 
+function fmtDayHour(ms) {
+  return new Date(ms).toLocaleString("pl-PL", {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+  });
+}
+
 // ---------- Data access layer ----------
 
 async function loadStatic() {
@@ -88,11 +94,24 @@ function isPerformanceProduct(p) {
   return p.brand_id === "PARP" || (p.brand || "").toUpperCase().includes("PERFORMANCE");
 }
 
+// Lower-case and strip diacritics, so "wkretarka" finds "wkrętarka".
+// Keep in sync with _fold() in backend/database.py.
+function fold(text) {
+  return (text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ł/g, "l"); // "ł" has no decomposed form
+}
+
 function applyFilters(products) {
   let out = products.slice();
   if (state.search) {
-    const q = state.search.toLowerCase();
-    out = out.filter((p) => (p.title || "").toLowerCase().includes(q));
+    const words = fold(state.search).split(/\s+/);
+    out = out.filter((p) => {
+      const title = fold(p.title);
+      return words.every((w) => title.includes(w));
+    });
   }
   if (state.onlyPromo) {
     out = out.filter((p) => p.on_promotion);
@@ -373,33 +392,37 @@ function renderChart(p) {
   if (!ctx) return;
   if (priceChart) priceChart.destroy();
 
-  const history = p.history || [];
-  const points = history.map((h) => ({ x: h.scraped_at, y: h.price }));
-  if (points.length === 1) {
-    points.push({ x: new Date().toISOString(), y: points[0].y });
-  }
+  const points = (p.history || []).map((h) => ({
+    x: Date.parse(h.scraped_at),
+    y: h.price,
+    promo: !!h.on_promotion,
+  }));
+  if (!points.length) return;
+  // A row is only stored when the price changes, so carry the current one on until now.
+  points.push({ ...points[points.length - 1], x: Date.now() });
 
-  const labels = points.map((pt) => fmtDateShort(pt.x));
-  const data = points.map((pt) => pt.y);
-  const promoFlags = history.map((h) => !!h.on_promotion);
+  const from = points[0].x;
+  const to = points[points.length - 1].x;
+  const showHours = to - from < 4 * 24 * 3600 * 1000;
 
   priceChart = new Chart(ctx, {
     type: "line",
     data: {
-      labels,
       datasets: [
         {
           label: `Cena (${p.currency})`,
-          data,
+          data: points,
           borderColor: "#1ee0cf",
           backgroundColor: "rgba(30,224,207,.12)",
           borderWidth: 2,
           fill: true,
           stepped: true,
-          pointRadius: data.length > 30 ? 0 : 4,
-          pointBackgroundColor: points.map((pt, i) =>
-            promoFlags[i] ? "#ff5c5c" : "#1ee0cf"
+          clip: 6, // keep the first dot whole at the edge of the chart
+          // Dots mark recorded changes, so none for the closing "now" point.
+          pointRadius: points.map((_, i) =>
+            points.length > 30 || i === points.length - 1 ? 0 : 4
           ),
+          pointBackgroundColor: points.map((pt) => (pt.promo ? "#ff5c5c" : "#1ee0cf")),
           tension: 0,
         },
       ],
@@ -410,14 +433,34 @@ function renderChart(p) {
         legend: { display: false },
         tooltip: {
           callbacks: {
+            title: (items) => fmtDate(items[0].parsed.x),
             label: (c) =>
-              fmtPrice(c.parsed.y, p.currency) +
-              (promoFlags[c.dataIndex] ? "  • promocja" : ""),
+              fmtPrice(c.parsed.y, p.currency) + (c.raw.promo ? "  • promocja" : ""),
           },
         },
       },
       scales: {
-        x: { grid: { color: "rgba(255,255,255,.05)" }, ticks: { color: "#93a4b3", maxRotation: 0, autoSkip: true } },
+        x: {
+          // Real time axis, so the width of a step shows how long the price lasted.
+          type: "linear",
+          min: from,
+          max: to,
+          afterBuildTicks: (axis) => {
+            // Evenly spaced dates from the first record to now, as many as fit.
+            const steps = Math.min(4, Math.max(1, Math.floor(axis.width / 130)));
+            axis.ticks = Array.from({ length: steps + 1 }, (_, i) => ({
+              value: from + (i / steps) * (to - from),
+            }));
+          },
+          grid: { color: "rgba(255,255,255,.05)" },
+          ticks: {
+            color: "#93a4b3",
+            maxRotation: 0,
+            autoSkip: false,
+            align: "inner",
+            callback: (v) => (showHours ? fmtDayHour(v) : fmtDateShort(v)),
+          },
+        },
         y: {
           grid: { color: "rgba(255,255,255,.05)" },
           ticks: { color: "#93a4b3", callback: (v) => v + " zł" },

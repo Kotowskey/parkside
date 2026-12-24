@@ -136,6 +136,7 @@ def fetch_all_products(
 
     with httpx.Client(headers=HEADERS, timeout=timeout, follow_redirects=True) as client:
         offset = 0
+        fetched = 0
         num_found: int | None = None
 
         for page in range(max_pages):
@@ -151,13 +152,14 @@ def fetch_all_products(
             payload = resp.json()
 
             if num_found is None:
-                num_found = payload.get("numFound", 0)
+                num_found = payload["numFound"]
                 logger.info("API reports %s total results for query", num_found)
 
             items: Iterable[dict[str, Any]] = payload.get("items") or []
             items = list(items)
             if not items:
                 break
+            fetched += len(items)
 
             for item in items:
                 parsed = _parse_item(item)
@@ -169,6 +171,11 @@ def fetch_all_products(
                 break
 
             time.sleep(delay)
+
+    # The API holds back the odd item, but a whole missing page means a truncated
+    # result, and every product on it would look withdrawn from the shop.
+    if fetched < num_found - PAGE_SIZE // 2:
+        raise RuntimeError(f"Incomplete scrape: got {fetched} of {num_found} results")
 
     result = list(products.values())
     logger.info("Scraped %s unique Parkside products", len(result))

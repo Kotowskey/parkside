@@ -24,6 +24,10 @@ zostawia tylko produkty marki **PARKSIDE®** / **PARKSIDE PERFORMANCE®**
 - **Historia cen** — przy każdym uruchomieniu scrapera nowy punkt jest
   dopisywany **tylko gdy cena lub status promocji się zmienił**. Historia
   buduje się więc z czasem, a wykres w aplikacji pokazuje jej przebieg.
+- **Produkty wycofane** — strona pokazuje tylko to, co zwróciło ostatnie
+  pobranie. Produkt, który zniknął ze sklepu, znika z listy i statystyk, ale jego
+  historia zostaje w bazie i wraca razem z nim. Niepełna odpowiedź API kończy
+  scrape błędem, żeby nie ukryć produktów, które nadal są w sprzedaży.
 
 ## Architektura
 
@@ -72,8 +76,8 @@ Następnie otwórz **http://127.0.0.1:8000**.
 
 - Siatka wszystkich produktów Parkside ze zdjęciami i cenami.
 - **Badge „PROMOCJA"** + przekreślona stara cena i procent rabatu.
-- Wyszukiwarka, sortowanie (cena / ocena / nazwa / najnowsze) i filtr
-  „tylko promocje".
+- Wyszukiwarka (działa bez polskich znaków i przy dowolnej kolejności słów),
+  sortowanie (cena / ocena / nazwa / najnowsze) i filtr „tylko promocje".
 - Szczegóły produktu z **wykresem historii ceny**, ceną min/max oraz linkiem
   do strony produktu na lidl.pl.
 - Pasek statystyk (liczba produktów, promocje, Parkside / Performance, ostatnia
@@ -104,7 +108,7 @@ Workflow `.github/workflows/pages.yml` co godzinę (oraz po każdym pushu do `ma
 pobiera dane z lidl.pl, buduje wersję statyczną (`build_static.py`) i publikuje ją na
 GitHub Pages. Nie potrzebuje hostingu, FTP ani sekretów i działa niezależnie od
 wdrożenia na dhosting opisanego niżej. GitHub często opóźnia lub pomija zaplanowane
-uruchomienia, więc w praktyce dane odświeżają się zwykle co 1–5 godzin.
+uruchomienia, więc w praktyce dane odświeżają się zwykle co 5–8 godzin.
 
 **Jednorazowa konfiguracja**
 
