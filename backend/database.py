@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -69,6 +70,16 @@ CREATE TABLE IF NOT EXISTS scrape_runs (
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _fold(text: str | None) -> str:
+    """Lower-case and strip diacritics, so "wkretarka" matches "Wkrętarka".
+
+    Keep in sync with fold() in frontend/app.js.
+    """
+    decomposed = unicodedata.normalize("NFD", (text or "").lower())
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return stripped.replace("ł", "l")  # "ł" has no decomposed form
 
 
 @contextmanager
@@ -213,9 +224,9 @@ def list_products(search: str | None = None, only_promo: bool = False,
                   sort: str = "title", page: int = 1, page_size: int = 100) -> dict[str, Any]:
     base = f"FROM products WHERE {IN_SHOP_SQL}"
     params: list[Any] = []
-    if search:
-        base += " AND title LIKE ?"
-        params.append(f"%{search}%")
+    for word in _fold(search).split():
+        base += " AND instr(fold(title), ?) > 0"
+        params.append(word)
     if only_promo:
         base += " AND on_promotion = 1"
     if only_performance:
@@ -235,6 +246,7 @@ def list_products(search: str | None = None, only_promo: bool = False,
     page_size = min(max(1, page_size), 100)
 
     with get_connection() as conn:
+        conn.create_function("fold", 1, _fold)
         total = conn.execute(f"SELECT COUNT(*) AS c {base}", params).fetchone()["c"]
         total_pages = max(1, (total + page_size - 1) // page_size) if total else 1
         page = min(page, total_pages)

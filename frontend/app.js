@@ -88,11 +88,24 @@ function isPerformanceProduct(p) {
   return p.brand_id === "PARP" || (p.brand || "").toUpperCase().includes("PERFORMANCE");
 }
 
+// Lower-case and strip diacritics, so "wkretarka" finds "wkrętarka".
+// Keep in sync with _fold() in backend/database.py.
+function fold(text) {
+  return (text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ł/g, "l"); // "ł" has no decomposed form
+}
+
 function applyFilters(products) {
   let out = products.slice();
   if (state.search) {
-    const q = state.search.toLowerCase();
-    out = out.filter((p) => (p.title || "").toLowerCase().includes(q));
+    const words = fold(state.search).split(/\s+/);
+    out = out.filter((p) => {
+      const title = fold(p.title);
+      return words.every((w) => title.includes(w));
+    });
   }
   if (state.onlyPromo) {
     out = out.filter((p) => p.on_promotion);

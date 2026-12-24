@@ -76,8 +76,8 @@ Następnie otwórz **http://127.0.0.1:8000**.
 
 - Siatka wszystkich produktów Parkside ze zdjęciami i cenami.
 - **Badge „PROMOCJA"** + przekreślona stara cena i procent rabatu.
-- Wyszukiwarka, sortowanie (cena / ocena / nazwa / najnowsze) i filtr
-  „tylko promocje".
+- Wyszukiwarka (działa bez polskich znaków i przy dowolnej kolejności słów),
+  sortowanie (cena / ocena / nazwa / najnowsze) i filtr „tylko promocje".
 - Szczegóły produktu z **wykresem historii ceny**, ceną min/max oraz linkiem
   do strony produktu na lidl.pl.
 - Pasek statystyk (liczba produktów, promocje, Parkside / Performance, ostatnia
