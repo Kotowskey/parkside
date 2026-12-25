@@ -89,6 +89,10 @@
     <section id="grid" class="grid" tabindex="-1" aria-label="Produkty"></section>
     <nav id="pagination" class="pagination hidden" aria-label="Stronicowanie"></nav>
     <div id="emptyState" class="empty hidden">Brak produktów do wyświetlenia.</div>
+    <div id="loadError" class="empty hidden" role="alert">
+      <p>Nie udało się wczytać produktów. Sprawdź połączenie z internetem i spróbuj ponownie.</p>
+      <button type="button" class="page-btn" id="retryBtn">Spróbuj ponownie</button>
+    </div>
   </main>
 
   <!-- Detail modal -->

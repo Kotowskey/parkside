@@ -279,6 +279,7 @@ a { color: var(--teal-bright); }
 .price-old { font-size: 13px; color: var(--text-dim); text-decoration: line-through; }
 
 .empty { text-align: center; color: var(--text-dim); padding: 60px 0; font-size: 15px; }
+.empty p { margin-bottom: 16px; }
 
 .skeleton { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); height: 320px;
   animation: pulse 1.4s ease-in-out infinite; }

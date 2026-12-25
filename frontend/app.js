@@ -42,7 +42,7 @@ const state = {
 
 let searchTimer = null;
 let priceChart = null;
-let staticData = null; // cached { stats, products } in static mode
+let staticData = null; // promise of { stats, products } in static mode
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -74,10 +74,19 @@ function fmtDayHour(ms) {
 
 // ---------- Data access layer ----------
 
-async function loadStatic() {
-  if (staticData) return staticData;
-  const r = await fetch(STATIC_URL, { cache: "no-cache" });
-  staticData = await r.json();
+async function fetchJson(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r.json();
+}
+
+// Keeps the promise, so the stats and the list share one download. A failed one
+// is forgotten, so that it can be retried.
+function loadStatic() {
+  staticData ??= fetchJson(STATIC_URL, { cache: "no-cache" }).catch((e) => {
+    staticData = null;
+    throw e;
+  });
   return staticData;
 }
 
@@ -86,8 +95,7 @@ async function getStats() {
     const data = await loadStatic();
     return data.stats;
   }
-  const r = await fetch("/api/stats");
-  return r.json();
+  return fetchJson("/api/stats");
 }
 
 function isPerformanceProduct(p) {
@@ -160,8 +168,7 @@ async function getProducts() {
   params.set("sort", state.sort);
   params.set("page", String(state.page));
   params.set("page_size", String(PAGE_SIZE));
-  const r = await fetch("/api/products?" + params.toString());
-  return r.json();
+  return fetchJson("/api/products?" + params.toString());
 }
 
 async function getProduct(productId) {
@@ -191,7 +198,15 @@ async function refreshStats() {
 }
 
 async function refreshProducts() {
-  const data = await getProducts();
+  let data;
+  try {
+    data = await getProducts();
+  } catch (e) {
+    console.error(e);
+    showLoadError();
+    return;
+  }
+  $("#loadError").classList.add("hidden");
   state.products = data.items;
   state.total = data.total;
   state.totalPages = data.total_pages;
@@ -325,9 +340,9 @@ async function openModal(productId) {
   body.innerHTML = `<p style="padding:40px;text-align:center;color:var(--text-dim)">Ładowanie…</p>`;
   modal.showModal();
 
-  const p = await getProduct(productId);
+  const p = await getProduct(productId).catch(() => null);
   if (!p) {
-    body.innerHTML = `<p style="padding:40px;text-align:center">Nie znaleziono produktu.</p>`;
+    body.innerHTML = `<p style="padding:40px;text-align:center">Nie udało się wczytać produktu.</p>`;
     return;
   }
   const history = p.history || [];
@@ -513,6 +528,21 @@ function showSkeletons() {
     .join("");
 }
 
+function showLoadError() {
+  $("#grid").innerHTML = "";
+  $("#resultCount").textContent = "";
+  $("#pagination").classList.add("hidden");
+  $("#emptyState").classList.add("hidden");
+  $("#loadError").classList.remove("hidden");
+}
+
+function load() {
+  $("#loadError").classList.add("hidden");
+  showSkeletons();
+  refreshStats();
+  refreshProducts();
+}
+
 function init() {
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(searchTimer);
@@ -551,16 +581,22 @@ function init() {
     if (refreshBtn) refreshBtn.addEventListener("click", triggerRefresh);
   }
 
-  showSkeletons();
-  refreshStats();
-  refreshProducts();
+  $("#retryBtn").addEventListener("click", () => {
+    load();
+    $("#grid").focus({ preventScroll: true }); // the button has just disappeared
+  });
+
+  load();
 
   if (!IS_STATIC) {
     // First launch may still be populating the DB; keep polling briefly.
     const bootPoll = setInterval(async () => {
-      const s = await getStats();
+      const s = await getStats().catch(() => null);
+      if (!s) return; // no answer, and the list already says so
       if (s.total_products > 0) {
         clearInterval(bootPoll);
+        if (state.total) return; // already on screen
+        hideBanner();
         refreshStats();
         refreshProducts();
       } else {
