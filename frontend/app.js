@@ -220,7 +220,7 @@ function renderPagination() {
       .map((p) =>
         p === "…"
           ? `<span class="page-ellipsis">…</span>`
-          : `<button type="button" class="page-num${p === state.page ? " active" : ""}" data-page="${p}">${p}</button>`
+          : `<button type="button" class="page-num${p === state.page ? " active" : ""}" data-page="${p}" aria-label="Strona ${p}"${p === state.page ? ' aria-current="page"' : ""}>${p}</button>`
       )
       .join("")}</div>
     <button type="button" class="page-btn" data-page="${state.page + 1}" ${
@@ -251,6 +251,8 @@ function goToPage(page) {
   state.page = page;
   refreshProducts().then(() => {
     $(".controls")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // The clicked button is gone, so let Tab continue from the new products.
+    $("#grid").focus({ preventScroll: true });
   });
 }
 
@@ -297,7 +299,7 @@ function renderGrid() {
         ${unavail ? `<span class="unavail-badge">niedostępny online</span>` : ""}
         <div class="card-body">
           <div class="card-cat" title="${p.category || ""}">${cat}</div>
-          <div class="card-title">${p.title}</div>
+          <button type="button" class="card-title" aria-haspopup="dialog"><span>${p.title}</span></button>
           ${rating}
           <div class="card-price-row">
             ${oldPriceHtml}
@@ -321,7 +323,7 @@ async function openModal(productId) {
   const modal = $("#modal");
   const body = $("#modalBody");
   body.innerHTML = `<p style="padding:40px;text-align:center;color:var(--text-dim)">Ładowanie…</p>`;
-  modal.classList.remove("hidden");
+  modal.showModal();
 
   const p = await getProduct(productId);
   if (!p) {
@@ -349,7 +351,7 @@ async function openModal(productId) {
     <div class="modal-head">
       <div class="modal-img">${p.image ? `<img src="${p.image}" alt="" />` : ""}</div>
       <div>
-        <div class="modal-title">${p.title}</div>
+        <h2 class="modal-title">${p.title}</h2>
         <div class="modal-cat">${p.category || ""}</div>
         <div class="modal-price">
           <span class="now ${promo ? "promo" : ""}">${fmtPrice(p.last_price, p.currency)}</span>
@@ -374,7 +376,7 @@ async function openModal(productId) {
           ? "Cena rejestrowana przy każdej zmianie."
           : "Historia zacznie się budować przy kolejnych aktualizacjach danych."
       }</p>
-      <canvas id="priceChart" height="220"></canvas>
+      <canvas id="priceChart" height="220" role="img" aria-label="Wykres historii ceny"></canvas>
     </div>
 
     <div class="modal-actions">
@@ -471,11 +473,7 @@ function renderChart(p) {
 }
 
 function closeModal() {
-  $("#modal").classList.add("hidden");
-  if (priceChart) {
-    priceChart.destroy();
-    priceChart = null;
-  }
+  $("#modal").close();
 }
 
 async function triggerRefresh() {
@@ -539,8 +537,10 @@ function init() {
   });
   $("#modalClose").addEventListener("click", closeModal);
   $(".modal-backdrop").addEventListener("click", closeModal);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeModal();
+  // Fires for the Escape key too, which <dialog> handles itself.
+  $("#modal").addEventListener("close", () => {
+    priceChart?.destroy();
+    priceChart = null;
   });
 
   const refreshBtn = $("#refreshBtn");

@@ -11,11 +11,17 @@
   --accent: #ffcb05;
   --promo: #ff5c5c;
   --promo-soft: rgba(255, 92, 92, 0.14);
+  --promo-badge: #d92d2d; /* darker, so white text on it is readable */
   --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
   --radius: 16px;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* Keeps whatever was scrolled or tabbed to out from under the sticky top bar. */
+html { scroll-padding-top: 110px; }
+
+:focus-visible { outline: 2px solid var(--teal-bright); outline-offset: 2px; }
 
 body {
   font-family: "Inter", system-ui, -apple-system, sans-serif;
@@ -137,11 +143,12 @@ a { color: var(--teal-bright); }
   border-radius: 11px;
   font-size: 14px;
   cursor: pointer;
-  outline: none;
 }
 
-.toggle { display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 14px; user-select: none; }
-.toggle input { display: none; }
+.toggle { position: relative; display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 14px; user-select: none; }
+/* Invisible, but still there for the keyboard and screen readers. */
+.toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.toggle input:focus-visible + .toggle-track { outline: 2px solid var(--teal-bright); outline-offset: 2px; }
 .toggle-track {
   width: 42px; height: 24px; border-radius: 20px;
   background: var(--border); position: relative; transition: background .2s;
@@ -222,6 +229,7 @@ a { color: var(--teal-bright); }
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 18px;
 }
+.grid:focus { outline: none; } /* focused by script only, as a starting point for Tab */
 .card {
   background: var(--card);
   border: 1px solid var(--border);
@@ -244,7 +252,7 @@ a { color: var(--teal-bright); }
 
 .promo-badge {
   position: absolute; top: 10px; left: 10px;
-  background: var(--promo); color: #fff;
+  background: var(--promo-badge); color: #fff;
   font-weight: 800; font-size: 13px;
   padding: 5px 9px; border-radius: 8px;
   box-shadow: 0 3px 10px rgba(255,92,92,.45);
@@ -258,8 +266,10 @@ a { color: var(--teal-bright); }
 .card-body { padding: 13px 14px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .card-cat { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .4px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-title { font-size: 14px; font-weight: 600; line-height: 1.35;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px; }
+.card-title { font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.35;
+  color: inherit; text-align: left; background: none; border: none; cursor: pointer; }
+.card-title span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere; min-height: 38px; }
 .card-rating { font-size: 12px; color: var(--accent); }
 .card-rating .dim { color: var(--text-dim); }
 .card-price-row { margin-top: auto; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -275,13 +285,16 @@ a { color: var(--teal-bright); }
 @keyframes pulse { 0%,100% { opacity: .5; } 50% { opacity: .9; } }
 
 /* ---------- Modal ---------- */
-.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; }
+.modal { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 20px;
+  border: none; background: none; color: inherit; place-items: center; }
+.modal[open] { display: grid; }
 .modal-backdrop { position: absolute; inset: 0; background: rgba(4,8,11,.75); backdrop-filter: blur(4px); }
 .modal-card {
   position: relative; background: var(--card); border: 1px solid var(--border);
   border-radius: 20px; width: min(760px, 100%); max-height: 90vh; overflow-y: auto;
   box-shadow: var(--shadow);
 }
+.modal-card:focus { outline: none; }
 .modal-close {
   position: absolute; top: 14px; right: 16px; z-index: 2;
   background: var(--bg-soft); border: 1px solid var(--border); color: var(--text);
@@ -300,7 +313,7 @@ a { color: var(--teal-bright); }
 .modal-price .now { font-size: 30px; font-weight: 800; }
 .modal-price .now.promo { color: var(--promo); }
 .modal-price .old { font-size: 16px; color: var(--text-dim); text-decoration: line-through; }
-.modal-price .pct { background: var(--promo); color: #fff; font-weight: 800; font-size: 13px; padding: 3px 8px; border-radius: 7px; }
+.modal-price .pct { background: var(--promo-badge); color: #fff; font-weight: 800; font-size: 13px; padding: 3px 8px; border-radius: 7px; }
 
 .promo-note { color: var(--promo); font-size: 13px; font-weight: 600; margin-top: 4px; }
 

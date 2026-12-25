@@ -83,6 +83,7 @@ Następnie otwórz **http://127.0.0.1:8000**.
 - Pasek statystyk (liczba produktów, promocje, Parkside / Performance, ostatnia
   aktualizacja).
 - Przycisk **„Odśwież dane"** uruchamiający scrape na żądanie.
+- Obsługa z klawiatury (Tab, Enter, Esc) i przez czytniki ekranu.
 
 ## API
 
