@@ -384,3 +384,17 @@ a { color: var(--teal-bright); }
   .modal-head { flex-direction: column; }
   .modal-title { padding-right: 0; } /* here the photo sits next to the close button */
 }
+
+/* Phones: two compact cards per row instead of a single column of huge ones. */
+@media (max-width: 540px) {
+  .container { padding: 20px 16px 48px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .card-body { padding: 10px 10px 12px; gap: 6px; }
+  .card-title { font-size: 13px; }
+  .card-title span { -webkit-line-clamp: 4; } /* the first one or two are just the brand */
+  .price-now { font-size: 17px; }
+  .card-amazon { font-size: 11px; padding: 6px 8px; }
+  .promo-badge { top: 8px; left: 8px; font-size: 11px; }
+  .unavail-badge { top: 8px; left: 8px; right: auto; }
+  .promo-badge + .unavail-badge { top: 38px; }
+}
