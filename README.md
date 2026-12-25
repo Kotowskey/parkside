@@ -41,6 +41,8 @@ frontend/
   index.html     # interfejs
   styles.css     # styl (ciemny motyw, akcenty Parkside)
   app.js         # logika UI + wykresy historii cen (Chart.js)
+  icon.png       # ikona strony
+  og.png         # obrazek w podglądzie linku (Facebook, WhatsApp)
 data/
   parkside.db    # generowana baza (poza gitem)
 public/          # wygenerowana wersja statyczna (build_static.py, poza gitem)
@@ -143,8 +145,12 @@ wyświetlania.
 python build_static.py
 ```
 
-Powstaje katalog `public/` z plikami: `index.html`, `styles.css`, `app.js`,
-`data.json` — gotowy do wgrania do katalogu domeny.
+Powstaje katalog `public/` z plikami: `index.html`, `styles.css`, `app.js`, `icon.png`,
+`og.png`, `data.json` — gotowy do wgrania do katalogu domeny.
+
+Obrazek w podglądzie linku wymaga pełnego adresu strony. Podaj go przed budowaniem
+w zmiennej środowiskowej `SITE_URL`, np. `https://TWOJADOMENA.pl/parkside/`. Wersja na
+GitHub Pages ustawia ją sama.
 
 ### Kroki na dhosting.pl
 
