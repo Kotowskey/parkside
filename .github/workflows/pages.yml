@@ -73,6 +73,8 @@ jobs:
         run: python run.py scrape
 
       - name: Build static site
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           python build_static.py
           cp data/parkside.db public/

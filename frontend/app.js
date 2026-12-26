@@ -42,7 +42,7 @@ const state = {
 
 let searchTimer = null;
 let priceChart = null;
-let staticData = null; // cached { stats, products } in static mode
+let staticData = null; // promise of { stats, products } in static mode
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -74,10 +74,19 @@ function fmtDayHour(ms) {
 
 // ---------- Data access layer ----------
 
-async function loadStatic() {
-  if (staticData) return staticData;
-  const r = await fetch(STATIC_URL, { cache: "no-cache" });
-  staticData = await r.json();
+async function fetchJson(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r.json();
+}
+
+// Keeps the promise, so the stats and the list share one download. A failed one
+// is forgotten, so that it can be retried.
+function loadStatic() {
+  staticData ??= fetchJson(STATIC_URL, { cache: "no-cache" }).catch((e) => {
+    staticData = null;
+    throw e;
+  });
   return staticData;
 }
 
@@ -86,8 +95,7 @@ async function getStats() {
     const data = await loadStatic();
     return data.stats;
   }
-  const r = await fetch("/api/stats");
-  return r.json();
+  return fetchJson("/api/stats");
 }
 
 function isPerformanceProduct(p) {
@@ -160,8 +168,7 @@ async function getProducts() {
   params.set("sort", state.sort);
   params.set("page", String(state.page));
   params.set("page_size", String(PAGE_SIZE));
-  const r = await fetch("/api/products?" + params.toString());
-  return r.json();
+  return fetchJson("/api/products?" + params.toString());
 }
 
 async function getProduct(productId) {
@@ -191,7 +198,15 @@ async function refreshStats() {
 }
 
 async function refreshProducts() {
-  const data = await getProducts();
+  let data;
+  try {
+    data = await getProducts();
+  } catch (e) {
+    console.error(e);
+    showLoadError();
+    return;
+  }
+  $("#loadError").classList.add("hidden");
   state.products = data.items;
   state.total = data.total;
   state.totalPages = data.total_pages;
@@ -220,7 +235,7 @@ function renderPagination() {
       .map((p) =>
         p === "…"
           ? `<span class="page-ellipsis">…</span>`
-          : `<button type="button" class="page-num${p === state.page ? " active" : ""}" data-page="${p}">${p}</button>`
+          : `<button type="button" class="page-num${p === state.page ? " active" : ""}" data-page="${p}" aria-label="Strona ${p}"${p === state.page ? ' aria-current="page"' : ""}>${p}</button>`
       )
       .join("")}</div>
     <button type="button" class="page-btn" data-page="${state.page + 1}" ${
@@ -251,6 +266,8 @@ function goToPage(page) {
   state.page = page;
   refreshProducts().then(() => {
     $(".controls")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // The clicked button is gone, so let Tab continue from the new products.
+    $("#grid").focus({ preventScroll: true });
   });
 }
 
@@ -297,7 +314,7 @@ function renderGrid() {
         ${unavail ? `<span class="unavail-badge">niedostępny online</span>` : ""}
         <div class="card-body">
           <div class="card-cat" title="${p.category || ""}">${cat}</div>
-          <div class="card-title">${p.title}</div>
+          <button type="button" class="card-title" aria-haspopup="dialog"><span>${p.title}</span></button>
           ${rating}
           <div class="card-price-row">
             ${oldPriceHtml}
@@ -321,11 +338,11 @@ async function openModal(productId) {
   const modal = $("#modal");
   const body = $("#modalBody");
   body.innerHTML = `<p style="padding:40px;text-align:center;color:var(--text-dim)">Ładowanie…</p>`;
-  modal.classList.remove("hidden");
+  modal.showModal();
 
-  const p = await getProduct(productId);
+  const p = await getProduct(productId).catch(() => null);
   if (!p) {
-    body.innerHTML = `<p style="padding:40px;text-align:center">Nie znaleziono produktu.</p>`;
+    body.innerHTML = `<p style="padding:40px;text-align:center">Nie udało się wczytać produktu.</p>`;
     return;
   }
   const history = p.history || [];
@@ -349,7 +366,7 @@ async function openModal(productId) {
     <div class="modal-head">
       <div class="modal-img">${p.image ? `<img src="${p.image}" alt="" />` : ""}</div>
       <div>
-        <div class="modal-title">${p.title}</div>
+        <h2 class="modal-title">${p.title}</h2>
         <div class="modal-cat">${p.category || ""}</div>
         <div class="modal-price">
           <span class="now ${promo ? "promo" : ""}">${fmtPrice(p.last_price, p.currency)}</span>
@@ -374,7 +391,7 @@ async function openModal(productId) {
           ? "Cena rejestrowana przy każdej zmianie."
           : "Historia zacznie się budować przy kolejnych aktualizacjach danych."
       }</p>
-      <canvas id="priceChart" height="220"></canvas>
+      <canvas id="priceChart" height="220" role="img" aria-label="Wykres historii ceny"></canvas>
     </div>
 
     <div class="modal-actions">
@@ -471,11 +488,7 @@ function renderChart(p) {
 }
 
 function closeModal() {
-  $("#modal").classList.add("hidden");
-  if (priceChart) {
-    priceChart.destroy();
-    priceChart = null;
-  }
+  $("#modal").close();
 }
 
 async function triggerRefresh() {
@@ -515,6 +528,21 @@ function showSkeletons() {
     .join("");
 }
 
+function showLoadError() {
+  $("#grid").innerHTML = "";
+  $("#resultCount").textContent = "";
+  $("#pagination").classList.add("hidden");
+  $("#emptyState").classList.add("hidden");
+  $("#loadError").classList.remove("hidden");
+}
+
+function load() {
+  $("#loadError").classList.add("hidden");
+  showSkeletons();
+  refreshStats();
+  refreshProducts();
+}
+
 function init() {
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(searchTimer);
@@ -539,8 +567,10 @@ function init() {
   });
   $("#modalClose").addEventListener("click", closeModal);
   $(".modal-backdrop").addEventListener("click", closeModal);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeModal();
+  // Fires for the Escape key too, which <dialog> handles itself.
+  $("#modal").addEventListener("close", () => {
+    priceChart?.destroy();
+    priceChart = null;
   });
 
   const refreshBtn = $("#refreshBtn");
@@ -551,16 +581,22 @@ function init() {
     if (refreshBtn) refreshBtn.addEventListener("click", triggerRefresh);
   }
 
-  showSkeletons();
-  refreshStats();
-  refreshProducts();
+  $("#retryBtn").addEventListener("click", () => {
+    load();
+    $("#grid").focus({ preventScroll: true }); // the button has just disappeared
+  });
+
+  load();
 
   if (!IS_STATIC) {
     // First launch may still be populating the DB; keep polling briefly.
     const bootPoll = setInterval(async () => {
-      const s = await getStats();
+      const s = await getStats().catch(() => null);
+      if (!s) return; // no answer, and the list already says so
       if (s.total_products > 0) {
         clearInterval(bootPoll);
+        if (state.total) return; // already on screen
+        hideBanner();
         refreshStats();
         refreshProducts();
       } else {

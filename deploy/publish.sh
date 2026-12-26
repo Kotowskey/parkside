@@ -12,7 +12,7 @@ if [ -n "$REMOTE" ] && [ "${REMOTE: -1}" != "/" ]; then
   REMOTE="${REMOTE}/"
 fi
 
-FILES="index.html styles.css app.js data.json"
+FILES="index.html styles.css app.js icon.png og.png data.json"
 
 publish_lftp() {
   scheme="$1"

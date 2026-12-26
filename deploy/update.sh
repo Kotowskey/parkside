@@ -39,6 +39,8 @@ mkdir -p "$WEB_ROOT"
 cp -f public/index.html  "$WEB_ROOT/"
 cp -f public/styles.css  "$WEB_ROOT/"
 cp -f public/app.js      "$WEB_ROOT/"
+cp -f public/icon.png    "$WEB_ROOT/"
+cp -f public/og.png      "$WEB_ROOT/"
 cp -f public/data.json   "$WEB_ROOT/"
 
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] Done."

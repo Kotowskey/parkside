@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Observa — produkty z lidl.pl</title>
+  <meta name="description" content="Ceny i promocje wszystkich produktów Parkside i Parkside Performance z lidl.pl, z wykresem historii ceny każdego produktu." />
+  <link rel="icon" type="image/png" href="/static/icon.png" />
+  <link rel="apple-touch-icon" href="/static/icon.png" />
+
+  <!-- Podgląd linku (Facebook, WhatsApp, Slack). Adres strony i obrazek dopisuje build_static.py. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pl_PL" />
+  <meta property="og:title" content="Observa — ceny i promocje Parkside" />
+  <meta property="og:description" content="Ceny i promocje wszystkich produktów Parkside i Parkside Performance z lidl.pl, z wykresem historii ceny każdego produktu." />
 
   <!-- Google tag (gtag.js) + Consent Mode v2 -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-1WRLBNE70H"></script>
@@ -33,14 +42,14 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark">O</span>
+        <span class="brand-mark" aria-hidden="true">O</span>
         <div>
           <h1>Obser<span>va</span></h1>
           <p class="brand-sub">Wszystkie produkty Parkside z lidl.pl — historia cen i promocje</p>
         </div>
       </div>
       <button id="refreshBtn" class="btn-refresh" title="Pobierz najnowsze dane z lidl.pl">
-        <span class="refresh-icon">⟳</span> Odśwież dane
+        <span class="refresh-icon" aria-hidden="true">⟳</span> Odśwież dane
       </button>
     </div>
   </header>
@@ -56,8 +65,8 @@
 
     <section class="controls">
       <div class="search-wrap">
-        <span class="search-icon">⌕</span>
-        <input type="search" id="searchInput" placeholder="Szukaj produktu Parkside…" autocomplete="off" />
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="searchInput" placeholder="Szukaj produktu Parkside…" aria-label="Szukaj produktu Parkside" autocomplete="off" />
       </div>
       <label class="toggle">
         <input type="checkbox" id="promoOnly" />
@@ -74,31 +83,35 @@
         <span class="toggle-track"></span>
         <span>Tylko dostępne online</span>
       </label>
-      <select id="sortSelect" class="select">
+      <select id="sortSelect" class="select" aria-label="Sortowanie">
         <option value="title">Nazwa A–Z</option>
         <option value="price-asc">Cena rosnąco</option>
         <option value="price-desc">Cena malejąco</option>
         <option value="rating">Najlepiej oceniane</option>
         <option value="newest">Najnowsze</option>
       </select>
-      <span class="result-count" id="resultCount"></span>
+      <span class="result-count" id="resultCount" role="status"></span>
     </section>
 
-    <div id="banner" class="banner hidden"></div>
+    <div id="banner" class="banner hidden" role="status"></div>
 
-    <section id="grid" class="grid"></section>
+    <section id="grid" class="grid" tabindex="-1" aria-label="Produkty"></section>
     <nav id="pagination" class="pagination hidden" aria-label="Stronicowanie"></nav>
     <div id="emptyState" class="empty hidden">Brak produktów do wyświetlenia.</div>
+    <div id="loadError" class="empty hidden" role="alert">
+      <p>Nie udało się wczytać produktów. Sprawdź połączenie z internetem i spróbuj ponownie.</p>
+      <button type="button" class="page-btn" id="retryBtn">Spróbuj ponownie</button>
+    </div>
   </main>
 
   <!-- Detail modal -->
-  <div id="modal" class="modal hidden">
+  <dialog id="modal" class="modal" aria-label="Szczegóły produktu">
     <div class="modal-backdrop"></div>
-    <div class="modal-card">
-      <button class="modal-close" id="modalClose">×</button>
+    <div class="modal-card" tabindex="-1" autofocus>
+      <button type="button" class="modal-close" id="modalClose" aria-label="Zamknij">×</button>
       <div id="modalBody" class="modal-body"></div>
     </div>
-  </div>
+  </dialog>
 
   <footer class="footer">
     <p>Dane pobierane z publicznego API wyszukiwarki <a href="https://www.lidl.pl/q/search?q=parkside" target="_blank" rel="noopener">lidl.pl</a>.
@@ -112,10 +125,10 @@
   </footer>
 
   <!-- Privacy policy modal -->
-  <div id="privacyModal" class="modal hidden">
+  <dialog id="privacyModal" class="modal" aria-label="Polityka prywatności">
     <div class="modal-backdrop" data-close-privacy></div>
-    <div class="modal-card">
-      <button class="modal-close" id="privacyClose">×</button>
+    <div class="modal-card" tabindex="-1" autofocus>
+      <button type="button" class="modal-close" id="privacyClose" aria-label="Zamknij">×</button>
       <div class="modal-body privacy">
         <h2>Polityka prywatności</h2>
         <p class="privacy-updated">Ostatnia aktualizacja: 31.05.2026</p>
@@ -172,7 +185,7 @@
         <p>Polityka może być aktualizowana. Aktualna wersja jest zawsze dostępna na tej stronie.</p>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Zgoda na cookies (vanilla-cookieconsent) -->
   <script src="https://cdn.jsdelivr.net/gh/orestbida/cookieconsent@3.1.0/dist/cookieconsent.umd.js"></script>
@@ -244,15 +257,12 @@
   <script>
     (function () {
       var modal = document.getElementById('privacyModal');
-      function openPrivacy(e) { if (e) e.preventDefault(); modal.classList.remove('hidden'); }
-      function closePrivacy() { modal.classList.add('hidden'); }
+      function openPrivacy(e) { if (e) e.preventDefault(); modal.showModal(); }
+      function closePrivacy() { modal.close(); }
 
       document.getElementById('privacyLink').addEventListener('click', openPrivacy);
       document.getElementById('privacyClose').addEventListener('click', closePrivacy);
       modal.querySelector('[data-close-privacy]').addEventListener('click', closePrivacy);
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) closePrivacy();
-      });
 
       function openCookieSettings(e) {
         if (e) e.preventDefault();
